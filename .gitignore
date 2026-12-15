@@ -1,0 +1,4 @@
+# 本地评审册含历史角色原图，单独保留。
+/review-local/
+# 公开协作在 GitHub Issues，保留迁移前的本地快照。
+/.scratch/
