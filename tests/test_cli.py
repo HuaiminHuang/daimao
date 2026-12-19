@@ -211,12 +211,34 @@ class Commands(unittest.TestCase):
         self.assertIn("DISPLAY", self.cli(*args[args.index("run"):], ok=False))
         self.assertNotIn("--size", desktop["Desktop Action Codex"]["Exec"])
 
+    def test_settings_action_preserves_source_and_upgrades_known_launcher_only(self):
+        album(self.art)
+        self.cli("install", "desktop")
+        path = self.base / ".local/share/applications/daimao.desktop"
+        menu = configparser.ConfigParser(interpolation=None)
+        current = path.read_text()
+        menu.read_string(current)
+        self.assertIn("Settings", menu["Desktop Entry"]["Actions"].split(";"))
+        args = shlex.split(menu["Desktop Action Settings"]["Exec"])
+        self.assertIn("--settings", args)
+        self.assertNotIn("--source", args)
+        self.assertNotIn("--size", args)
+        self.assertIn("DISPLAY", self.cli(*args[args.index("run"):], ok=False))
+        prior = current.split("\n[Desktop Action Settings]")[0].replace("Settings;", "")
+        path.write_text(prior)
+        self.cli("status", "desktop")
+        self.cli("install", "desktop")
+        self.assertEqual(path.read_text(), current)
+        path.write_text(prior + "\n# personal\n")
+        self.cli("install", "desktop", ok=False)
+        self.assertTrue(path.read_text().endswith("# personal\n"))
+
     def test_pre_hd_desktop_entry_can_still_be_uninstalled(self):
         album(self.art)
         self.cli("install", "desktop")
         target = self.base / ".local/share/applications/daimao.desktop"
         # V0.3 used the same format without the last menu action.
-        entry = target.read_text().split("\n[Desktop Action CodexHD]")[0].replace("CodexHD;", "")
+        entry = target.read_text().split("\n[Desktop Action CodexHD]")[0].replace("CodexHD;", "").replace("Settings;", "")
         target.write_text(entry)
         self.cli("status", "desktop")
         self.cli("uninstall", "desktop")

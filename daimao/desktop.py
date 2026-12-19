@@ -4,12 +4,15 @@ import math
 import signal
 import sys
 from collections import OrderedDict
+from dataclasses import replace
 from time import monotonic
 
 import cairo  # pyright: ignore[reportMissingImports]
 import gi  # pyright: ignore[reportMissingImports]
 from PIL import Image
 
+from . import preferences
+from .appearance import mat, tinted_png
 from .assets import SIZES, Album, data_home
 from .listener import Listener
 from .motion import SHOWS, Director
@@ -89,6 +92,13 @@ class Images:
         self.album = album
         self.cache = OrderedDict()
         self.bytes = 0
+        self.skin = "original"
+
+    def set_skin(self, skin):
+        if self.skin != skin:
+            self.skin = skin
+            self.cache.clear()
+            self.bytes = 0
 
     def get(self, frame, size, scale):
         key = (frame, size, scale)
@@ -97,7 +107,8 @@ class Images:
             return self.cache[key]
         path = self.album.path(frame)
         try:
-            raw = cairo.ImageSurface.create_from_png(str(path))
+            raw = (cairo.ImageSurface.create_from_png(str(path)) if self.skin == "original"
+                   else tinted_png(path, self.skin))
         except cairo.Error as exc:
             raise ValueError(f"无法解码 {path}") from exc
         pixels = size * scale
@@ -137,6 +148,11 @@ class Companion:
         self.images = Images(album)
         self.tracker = Tracker()
         self.director = Director(album.lengths, monotonic())
+        self.preferences = prefs = preferences.load(album.lengths)
+        self.director.set_routine(prefs.mode, prefs.show, prefs.interval)
+        self.images.set_skin(prefs.skin)
+        self._mat_key = self._mat = None
+        self.panel = None
         self.source = "standalone"
         self.listener = None
         self._poll_id = None
@@ -252,6 +268,24 @@ class Companion:
         if self.view.state == "idle" and not self.director.dragging:
             self.director.request(name)
 
+    def open_panel(self):
+        from .panel import Panel
+
+        if self.panel is None:
+            self.panel = Panel(self, SOURCES)
+            self.panel.connect("destroy", lambda *_: setattr(self, "panel", None))
+        self.panel.present()
+        return self.panel
+
+    def configure(self, **changes):
+        prefs = replace(self.preferences, **changes)
+        if changes.keys() & {"mode", "show", "interval"}:
+            self.director.set_routine(prefs.mode, prefs.show, prefs.interval)
+        self.preferences = prefs
+        self.images.set_skin(prefs.skin)
+        self.refresh()
+        preferences.save(prefs)
+
     def _tick(self, widget, clock):
         if self._closed:
             return False
@@ -288,10 +322,14 @@ class Companion:
         self.label = self._notice if now < self._notice_until else label
         self.frame = self.director.advance(self.view, now)
         scale = self.window.get_scale_factor()
-        key = self.frame, self.size, scale, self.label
+        key = self.frame, self.size, scale, self.label, self.preferences
         if self._rendered == key:
             return
         self.image, region = self.images.get(self.frame, self.size, scale)
+        mat_key = self.preferences.scene, self.size, scale
+        if self._mat_key != mat_key:
+            self._mat = mat(*mat_key) if self.preferences.scene != "none" else None
+            self._mat_key = mat_key
         badge_key = self.label, self.view.state, self.width, scale
         if badge_key != self._badge_key:
             self._caption = _badge(*badge_key) if self.label else None
@@ -303,6 +341,10 @@ class Companion:
             window.input_shape_combine_region(shape, 0, 0)
             if not self.window.get_screen().is_composited():
                 # Xvfb and legacy X servers need a binary visual cutout too.
+                if self._mat:
+                    floor = self._mat[1].copy()
+                    floor.translate((self.width - self.size) // 2, LABEL)
+                    shape.union(floor)
                 if self._caption:
                     shape.union(self._caption[1])
                 window.shape_combine_region(shape, 0, 0)
@@ -314,6 +356,9 @@ class Companion:
         ctx.set_source_rgba(0, 0, 0, 0)
         ctx.paint()
         ctx.set_operator(cairo.OPERATOR_OVER)
+        if self._mat:
+            ctx.set_source_surface(self._mat[0], (self.width - self.size) // 2, LABEL)
+            ctx.paint()
         if self.image:
             ctx.set_source_surface(self.image, (self.width - self.size) // 2, LABEL)
             ctx.paint()
@@ -385,10 +430,15 @@ class Companion:
         if self.source != "standalone":
             title += " · " + (self.view.label or ("已收到事件" if self.view.connected else "等待首个事件"))
         item(menu, title).set_sensitive(False)
+        item(menu, "任务面板与设置…", self.open_panel)
         menu.append(Gtk.SeparatorMenuItem())
         submenu("任务来源", SOURCES, self.source, self._choose)
         submenu("显示大小", {n: f"{n} px" for n in SIZES}, self.size, self.resize)
-        submenu("点播动作", SHOWS, None, self.play).set_sensitive(self.view.state == "idle")
+        shows = {name: SHOWS[name] for name in self.director.shows}
+        short = ("Wave", "Foxtail", "Dance", "Side", "Sleep")
+        submenu("快捷点播", {k: shows[k] for k in short if k in shows}, None,
+                self.play).set_sensitive(self.view.state == "idle")
+        submenu("点播动作", shows, None, self.play).set_sensitive(self.view.state == "idle")
         menu.append(Gtk.SeparatorMenuItem())
         item(menu, "退出呆猫", self.close)
         menu.connect("deactivate", lambda _: setattr(self, "_popup", None))
@@ -405,6 +455,8 @@ class Companion:
 
     def _shutdown(self, *_):
         self._closed = True
+        if self.panel:
+            self.panel.destroy()
         self._disconnect()
 
     def close(self):
@@ -412,7 +464,7 @@ class Companion:
             self.window.destroy()
 
 
-def run(album, source, size, play):
+def run(album, source, size, play, open_panel=False):
     if not Gtk.init_check()[0]:
         raise RuntimeError("无法连接 X11 DISPLAY，请检查 XWayland")
     app = Gtk.Application(
@@ -423,7 +475,7 @@ def run(album, source, size, play):
     def launch(_, command):
         nonlocal pet
         try:
-            _, mode, pixels, show, path = command.get_arguments()
+            _, mode, pixels, show, path, *options = command.get_arguments()
             dimension = int(pixels)
             if mode == "-":
                 mode = pet.source if pet else "standalone"
@@ -440,6 +492,8 @@ def run(album, source, size, play):
                     pet.resize(dimension)
             if show != "-":
                 pet.play(show)
+            if options == ["settings"]:
+                pet.open_panel()
         except (ValueError, OSError, RuntimeError, cairo.Error) as exc:
             print(f"呆猫：{exc}", file=sys.stderr)
             return 1
@@ -454,7 +508,8 @@ def run(album, source, size, play):
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
     try:
-        status = app.run(["daimao", source or "-", str(size or 0), play or "-", str(album.root)])
+        args = ["daimao", source or "-", str(size or 0), play or "-", str(album.root)]
+        status = app.run(args + (["settings"] if open_panel else []))
     finally:
         if pet:
             pet.close()

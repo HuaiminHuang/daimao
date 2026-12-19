@@ -50,6 +50,29 @@ CLIPS = (
 )
 
 
+def available_shows(lengths):
+    """Finite durations in frames; Sleep holds until interrupted."""
+    result = {}
+    for name in SHOWS:
+        parts = _PROFILE if name == "Side" else (name,)
+        if name == "Sleep":
+            parts = ("SleepIn", "Sleep", "SleepOut")
+        if all(lengths.get(part, 0) > 0 for part in parts):
+            result[name] = None if name == "Sleep" else sum(lengths[p] for p in parts)
+    return result
+
+
+def validate_routine(shows, mode, show, interval):
+    if mode not in ("idle", "random", "loop", "interval"):
+        raise ValueError("未知常驻模式")
+    if show is not None and (not isinstance(show, str) or show not in shows):
+        raise ValueError("动作不可用")
+    if mode in ("loop", "interval") and (not show or mode == "interval" and show == "Sleep"):
+        raise ValueError("请选择可用的常驻动作")
+    if type(interval) is not int or not 5 <= interval <= 600:
+        raise ValueError("间隔应为 5 到 600 秒")
+
+
 @dataclass(frozen=True, slots=True)
 class Frame:
     clip: str
@@ -105,6 +128,8 @@ def next_pose(clip, f, length, goal):
 class Director:
     def __init__(self, lengths: dict[str, int], now: float):
         self.lengths = lengths
+        self.shows = available_shows(lengths)
+        self.mode, self.show, self.interval = "random", None, 30
         self.dragging = False
         self.reset(now)
 
@@ -127,10 +152,16 @@ class Director:
         self._laps = 0
         self._sleep = False
         self._recent = ()
-        self._next_idle = now + uniform(22, 42)
+        self._next_idle = now + uniform(22, 42) if self.mode == "random" else None
+
+    def set_routine(self, mode, show=None, interval=30):
+        validate_routine(self.shows, mode, show, interval)
+        self.mode, self.show, self.interval = mode, show, interval
+        self._sleep = False
+        self._next_idle = self._clock if mode == "interval" else None
 
     def request(self, name):
-        if name not in SHOWS:
+        if name not in self.shows:
             raise ValueError(f"unknown performance: {name}")
         self._pending_result = None
         self._sleep = name == "Sleep"
@@ -178,14 +209,27 @@ class Director:
             return self._pending_result
         if self._sleep:
             return "Sleep"
-        if view.state == "idle" and self._clip == "Idle" and not self._manual:
+        if self._manual or view.state != "idle":
+            return self._manual or "Idle"
+        if self.mode == "loop":
+            return self.show
+        if self.mode == "interval":
+            if self._next_idle is None:
+                if self._clip == "Idle":
+                    self._next_idle = now + self.interval
+            elif now >= self._next_idle:
+                return self.show
+        if self.mode == "random" and self._clip == "Idle":
             if self._next_idle is None:
                 self._next_idle = now + uniform(22, 42)
             # Wait up to another 79 frames for a natural breath, without
             # accelerating the idle or queuing a show behind a new task.
             if now >= self._next_idle and self._index in (70, 149):
-                return choice([name for name in _QUIET if name not in self._recent])
-        return self._manual or "Idle"
+                options = [n for n in _QUIET if n in self.shows and n not in self._recent]
+                if options:
+                    return choice(options)
+                self._recent = ()
+        return "Idle"
 
     def _start(self, clip):
         self._clip = clip

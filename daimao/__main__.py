@@ -21,6 +21,7 @@ def parser():
         help="首次启动默认独立陪伴，已启动时保留当前来源",
     )
     run.add_argument("--play", choices=SHOWS, help="启动时点播一次")
+    run.add_argument("--settings", action="store_true", help="打开任务面板，设置常驻动作、衣服和场景")
     run.add_argument("--size", type=int, choices=SIZES, help="独立桌宠的逻辑画布宽度，按屏幕倍率绘制")
     check = commands.add_parser("check", help="检查动作清单和 PNG 帧")
     check.add_argument("--full", action="store_true", help="逐帧解码并检查透明度")
@@ -118,7 +119,7 @@ def main():
         os.environ["GDK_BACKEND"] = "x11"
         from .desktop import run
 
-        return run(album, args.source, args.size, args.play)
+        return run(album, args.source, args.size, args.play, open_panel=args.settings)
     return manage(args)
 
 

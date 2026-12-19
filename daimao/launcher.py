@@ -1,6 +1,8 @@
 """User-local desktop entry. Do not edit autostart or any existing launcher."""
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 from .assets import REPO, Album, data_home
@@ -16,7 +18,7 @@ def _quote(path):
     return '"' + text.replace("\\", "\\\\") + '"'
 
 
-def _entry(root: Path, *, legacy=False):
+def _entry(root: Path, *, generation=3):
     root = root.absolute()
     cmd = f"{_quote(sys.executable)} -I {_quote(REPO / 'bin/daimao')} run --assets {_quote(root)}"
     path = str(REPO).replace("\\", "\\\\")
@@ -28,8 +30,10 @@ def _entry(root: Path, *, legacy=False):
         ("Drum", "太鼓加油", "--play Drum"),
         ("Photo", "赶上合照", "--play Photo"),
     ]
-    if not legacy:
+    if generation >= 2:
         items.append(("CodexHD", "跟随 Codex（高清大图）", "--source codex --size 280"))
+    if generation >= 3:
+        items.append(("Settings", "任务面板与设置", "--settings"))
     text = f"""[Desktop Entry]
 Type=Application
 Name=呆猫
@@ -53,20 +57,26 @@ def manage(action: str, root: Path):
     if link.is_symlink() and link.readlink() != entry or link.exists() and not link.is_symlink():
         raise ValueError(f"{link}：保留已有命令，请先核对")
     expected = _entry(root)
-    # An earlier managed launcher can be checked and removed with its original
-    # paths. Installing still requires a clean target or the exact new entry.
-    accepted = (expected,) if action == "install" else (expected, _entry(root, legacy=True))
-    if target.is_symlink() or (
-        target.exists() and (not target.is_file() or target.read_bytes() not in accepted)
-    ):
+    # Only replace a known, byte-identical template with the same paths.
+    if target.is_symlink() or (target.exists() and not target.is_file()):
+        raise ValueError(f"{target}：保留已有的启动项，请检查路径或本地更改")
+    previous = target.read_bytes() if target.exists() else None
+    if previous not in (None, expected, _entry(root, generation=1), _entry(root, generation=2)):
         raise ValueError(f"{target}：保留已有的启动项，请检查路径或本地更改")
     if action == "install":
         album = Album(root)
         album.check()
-        if not target.exists():
+        if previous is None:
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("xb") as stream:
                 stream.write(expected)
+        elif previous != expected:
+            with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+                staged = Path(temp) / target.name
+                staged.write_bytes(expected)
+                if target.is_symlink() or target.read_bytes() != previous:
+                    raise ValueError("更新期间启动项被修改")
+                os.replace(staged, target)
         if not link.is_symlink():
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(entry)

@@ -1,0 +1,66 @@
+"""Desktop-only settings. Task sources are deliberately session-local."""
+
+import json
+import os
+import stat
+import tempfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from .appearance import SCENES, SKINS
+from .motion import available_shows, validate_routine
+
+
+@dataclass(frozen=True, slots=True)
+class Preferences:
+    skin: str = "original"
+    scene: str = "none"
+    mode: str = "random"
+    show: str | None = None
+    interval: int = 30
+
+
+def _path():
+    base = Path(os.getenv("XDG_CONFIG_HOME", ""))
+    if not base.is_absolute():
+        base = Path.home() / ".config"
+    return base / "daimao" / "preferences.json"
+
+
+def _check_directory(path):
+    info = path.parent.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise PermissionError("配置目录不安全")
+
+
+def load(lengths):
+    try:
+        path = _path()
+        _check_directory(path)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > 4096:
+                return Preferences()
+            prefs = Preferences(**json.loads(stream.read(4097)))
+        if prefs.skin not in SKINS or prefs.scene not in SCENES:
+            return Preferences()
+        validate_routine(available_shows(lengths), prefs.mode, prefs.show, prefs.interval)
+        return prefs
+    except (OSError, TypeError, ValueError, RecursionError):
+        return Preferences()
+
+
+def save(prefs):
+    path = _path()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _check_directory(path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as output:
+        tmp = Path(output.name)
+        try:
+            json.dump(asdict(prefs), output)
+            output.flush()
+            os.fsync(output.fileno())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)

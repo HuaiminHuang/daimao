@@ -71,6 +71,15 @@ def exercise():
         launch("--play", "Drum")
         launch("--play", "Dance")
         case.assertTrue(sock.is_socket(), "playing a show disconnected Codex")
+        launch("--settings")
+        launch("--settings")
+        panels = subprocess.check_output(
+            ["xdotool", "search", "--sync", "--onlyvisible", "--name", "呆猫 · 任务面板"],
+            text=True, timeout=4,
+        )
+        case.assertEqual(len(panels.splitlines()), 1)
+        case.assertEqual(windows(), [first])
+        case.assertTrue(sock.is_socket(), "opening settings disconnected Codex")
         launch("--source", "standalone")
         case.assertFalse(sock.exists())
         launch("--source", "dsh")
