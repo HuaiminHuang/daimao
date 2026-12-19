@@ -12,9 +12,6 @@ import unittest
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from daimao.release import LOCAL_ROOT
-
-PET = LOCAL_ROOT / "codex/daimao-mini"
 OUTPUT = os.environ.get("DAIMAO_CODEX_DESKTOP_OUTPUT")
 FILES = ("pet.json", "spritesheet.webp")
 
@@ -38,6 +35,19 @@ def watch_pack(target):
 
 @unittest.skipUnless(sys.platform == "linux", "Linux inotify")
 class AccessTest(unittest.TestCase):
+    def test_capture_entry_loads_without_the_checkout_on_sys_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            child = subprocess.run(
+                [
+                    sys.executable, "-IB", "-S", "-c",
+                    "import runpy, sys; capture = runpy.run_path(sys.argv[1])['capture']; "
+                    "sys.exit(0 if callable(capture) else 1)",
+                    Path(__file__).resolve(),
+                ],
+                cwd=temp, env={"HOME": temp}, capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(child.returncode, 0, child.stderr)
+
     def test_only_reports_files_read_after_staging(self):
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp)
@@ -54,17 +64,22 @@ class AccessTest(unittest.TestCase):
 @unittest.skipUnless(OUTPUT, "set DAIMAO_CODEX_DESKTOP_OUTPUT to a private scratch directory")
 class CodexDesktopTest(unittest.TestCase):
     def test_pack_and_visible_app_window(self):
+        # Only the parent stages the atlas. The isolated capture process
+        # loads this same file without access to the package on sys.path.
+        from daimao.release import LOCAL_ROOT
+
+        pack = LOCAL_ROOT / "codex/daimao-mini"
         # Chromium puts a Unix socket in TMPDIR. Keep the working directory
         # separate from the proof folder: even a 51-byte output path can
         # exceed Linux's 108-byte sockaddr_un limit after Chromium's suffix.
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             home = root / "home"
-            target = home / ".codex/pets" / PET.name
+            target = home / ".codex/pets" / pack.name
             target.mkdir(parents=True)
             for name in FILES:
-                shutil.copyfile(PET / name, target / name)
-                self.assertTrue((target / name).read_bytes() == (PET / name).read_bytes())
+                shutil.copyfile(pack / name, target / name)
+                self.assertTrue((target / name).read_bytes() == (pack / name).read_bytes())
             (root / "run").mkdir(mode=0o700)
             proxy = "http://127.0.0.1:1"
             env = dict(
