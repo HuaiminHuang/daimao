@@ -52,6 +52,14 @@ class ViewerTest(unittest.TestCase):
         self.assertEqual(json.loads(embedded[1]), self.data)
         self.assertNotRegex(html, r"https?://|fetch\(|<script[^>]+src=")
 
+    def test_new_album_has_chinese_names_and_seekable_breakdowns(self):
+        album = self.script.resolve().parents[2] / "daimao/albums/v0.5.json"
+        self.data = json.loads(album.read_bytes())
+        html = self.build().read_text()
+        self.assertIn("V0.5", html)
+        for label in ("咬狗尾巴草", "荷叶舟划水", "旋伞格挡", "闭眼拉住", "喷嚏", "屈身卸力"):
+            self.assertIn(label, html)
+
     def make_media(self, source="testsrc2"):
         media = self.root / "webm"
         media.mkdir()
@@ -135,12 +143,13 @@ class ViewerTest(unittest.TestCase):
         for name in (
             "Look SleepIn Sleep SleepOut Working Walk Bow Done Error ThinkingIn Thinking "
             "ThinkingOut WaitingIn Waiting WaitingOut Pet Caught DragIn Drag DragOut "
-            "Groove Listen Rub Peekaboo Dance FoxtailIdle Foxtail Flutter WorkLand"
+            "Groove Listen Rub Peekaboo Dance FoxtailIdle Foxtail Flutter WorkLand Nibble"
         ).split():
             kind = "enter" if name.endswith("In") else "exit" if name.endswith("Out") else "loop"
-            if name in ("WorkLand", "FoxtailIdle", "Foxtail"):
+            if name in ("WorkLand", "FoxtailIdle", "Foxtail", "Nibble"):
                 kind = "once"
             self.data["clips"].append(dict(name=name, frames=29, kind=kind, file=f"webm/{name}.webm"))
+        self.data["version"] = "0.5"
         for i in range(14):
             self.data["clips"].append(dict(name=f"Extra{i}", frames=29, kind="loop", file=f"webm/Extra{i}.webm"))
         self.make_media()
@@ -200,20 +209,20 @@ const assert = require('node:assert/strict');
     await p.keyboard.press('Home');
     await p.keyboard.press('ArrowLeft');
     await step(2);
-    assert.equal(await p.locator('input').inputValue(),'29');
+    assert.equal(await p.getByRole('slider').inputValue(),'29');
     await p.keyboard.press('ArrowRight');
     await step(3);
-    assert.equal(await p.locator('input').inputValue(),'1');
+    assert.equal(await p.getByRole('slider').inputValue(),'1');
     await p.waitForFunction(() => !document.querySelector('video').seeking);
     assert.equal(await v.evaluate(e => Math.floor(e.currentTime*30)),58);
-    await p.locator('input').evaluate(e => {
+    await p.getByRole('slider').evaluate(e => {
       e.value = '12';
       e.dispatchEvent(new Event('input'));
     });
     await p.waitForFunction(() => !document.querySelector('video').seeking);
     assert.equal(await v.evaluate(e => Math.floor(e.currentTime*30)),69);
     await p.evaluate(() => {
-      const bar = document.querySelector('input');
+      const bar = document.querySelector('input[type=range]');
       for (const frame of [29,1,28,1,29,2,29,1,17]) {
         bar.value = frame;
         bar.dispatchEvent(new Event('input'));
@@ -221,7 +230,7 @@ const assert = require('node:assert/strict');
     });
     await p.waitForFunction(() => !document.querySelector('video').seeking);
     assert.equal(await v.evaluate(e => Math.floor(e.currentTime*30)),74);
-    assert.equal(await p.locator('input').inputValue(),'17');
+    assert.equal(await p.getByRole('slider').inputValue(),'17');
     await click('深色');
     assert(await corner() < 70);
     await click('浅色');
@@ -267,6 +276,38 @@ const assert = require('node:assert/strict');
     assert(!await v.evaluate(e => e.loop));
     await p.keyboard.press('ArrowDown');
     await active('Drag');
+    const search = p.getByRole('searchbox');
+    await search.fill('咬狗尾巴');
+    assert.equal(await p.locator('#list button:visible').count(),1);
+    await p.getByRole('button',{name:/咬狗尾巴草/}).click();
+    await active('Nibble');
+    await p.getByRole('button',{name:/发现绒穗/}).click();
+    await p.waitForFunction(() => !document.querySelector('video').seeking);
+    assert.equal(await v.evaluate(e => Math.floor(e.currentTime*30)),24);
+    // A cue row appearing at a cut must not move the character's feet.
+    await p.setViewportSize({width:1280,height:840});
+    const marked = await v.boundingBox();
+    await search.fill('');
+    const visibleCurrent = () => p.locator('#list').evaluate(list => {
+      const clip = list.querySelector('[aria-current=true]').getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      return clip.top >= bounds.top-1 && clip.bottom <= bounds.bottom+1;
+    });
+    assert(await visibleCurrent(), 'clearing the filter lost the current take');
+    const cleared = await v.boundingBox();
+    assert(Math.abs(marked.y-cleared.y) < 1, `filter moved video from ${marked.y} to ${cleared.y}`);
+    await p.getByRole('button',{name:/待机/}).click();
+    await active('Idle');
+    const unmarked = await v.boundingBox();
+    assert(Math.abs(marked.y-unmarked.y) < 1, `video jumped from ${marked.y} to ${unmarked.y}`);
+    await p.getByRole('button',{name:/咬狗尾巴草/}).click();
+    await active('Nibble');
+    await p.getByRole('button',{name:/发现绒穗/}).click();
+    await p.waitForFunction(() => !document.querySelector('video').seeking);
+    await search.fill('Duckling');
+    await p.keyboard.press('Home');
+    assert.equal(await p.locator('input[type=range]').inputValue(),'25');
+    await search.fill('');
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 })().catch(e => {console.error(e);process.exitCode=1});

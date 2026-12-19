@@ -9,7 +9,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(os.getenv("DAIMAO_ASSETS") or Path(__file__).resolve().parents[1] / "local/v0.4")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from daimao.release import LOCAL_ROOT
+
+ROOT = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)
 FPS = 30
 PACK = ROOT / "dsh-pet"
 MEDIA = PACK / "daimao-animation"
@@ -25,11 +28,15 @@ ANIMATIONS = {
     },
     "categories": [
         {"id": "日常", "weight": 20, "actions": [
-            "Look", "Wave", "Bow", "Listen", "Rub", "FoxtailIdle", "Peekaboo"
+            "Look", "Wave", "Bow", "Listen", "Rub", "FoxtailIdle", "Peekaboo",
+            "Wash", "CupEar", "Hesitate", "Hush",
         ]},
-        {"id": "散步", "weight": 0, "actions": ["Walk", "Side"]},
+        {"id": "户外", "weight": 0, "actions": ["Walk", "Side", "Trail", "Row", "Duckling", "Harvest", "Bloom"]},
+        {"id": "玩耍", "weight": 0, "actions": ["Nibble", "Toss", "Fumble", "ReachHop", "DozePeek"]},
+        {"id": "战斗", "weight": 0, "actions": ["Boxer", "FanStrike", "Parasol", "Dizzy", "Potion"]},
         {"id": "小剧场", "weight": 0, "actions": [
-            "Drum", "Gong", "Shades", "Ten", "Clear", "Photo", "Dance", "Foxtail", "Flutter"
+            "Drum", "Gong", "Shades", "Ten", "Clear", "Photo", "Dance", "Foxtail", "Flutter",
+            "Horn", "Shuffle", "Encore",
         ]},
     ],
     "events": {

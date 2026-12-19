@@ -12,7 +12,9 @@ from pathlib import Path
 NAMES = set(
     "Idle Look Thinking Working Waiting Done Walk Wave Caught Pet Drag "
     "Error SleepIn Sleep SleepOut Bow Shades Ten Clear Drum Gong Side Photo "
-    "Listen Rub Peekaboo Dance FoxtailIdle Foxtail Flutter".split()
+    "Listen Rub Peekaboo Dance FoxtailIdle Foxtail Flutter "
+    "Wash CupEar Hesitate Hush ReachHop Boxer Dizzy Trail Shuffle Encore "
+    "Toss Fumble Row Duckling Harvest Bloom FanStrike Parasol Nibble Potion Horn DozePeek".split()
 )
 
 
@@ -93,11 +95,12 @@ class PackTest(unittest.TestCase):
         self.assertEqual(a["moves"]["actions"], [])
         actions = [n for cat in a["categories"] for n in cat["actions"]]
         categories = {c["id"]: set(c["actions"]) for c in a["categories"]}
-        self.assertLessEqual({"Listen", "Rub", "Peekaboo", "FoxtailIdle"}, categories["日常"])
+        self.assertLessEqual({"Listen", "Rub", "Peekaboo", "FoxtailIdle", "CupEar", "Wash"}, categories["日常"])
         self.assertLessEqual({"Dance", "Foxtail", "Flutter"}, categories["小剧场"])
         self.assertIn("Walk", actions)
         optional = {n for c in a["categories"] if not c["weight"] for n in c["actions"]}
         self.assertIn("Foxtail", optional)
+        self.assertLessEqual({"Nibble", "Row", "DozePeek", "Toss", "Horn"}, optional)
         self.assertNotIn("FoxtailIdle", optional)
         self.assertNotIn("Foxtail", categories["日常"])
         self.assertLessEqual({"Drum", "Gong", "Clear", "Shades", "Ten", "Side", "Photo"}, optional)

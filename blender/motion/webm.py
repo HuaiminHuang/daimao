@@ -12,7 +12,10 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-ROOT = Path(os.getenv("DAIMAO_ASSETS") or Path(__file__).resolve().parents[1] / "local/v0.4")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from daimao.release import LOCAL_ROOT
+
+ROOT = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)
 FPS = 30
 REPORT = ROOT / "webm-check.json"
 SIZE = (768, 768)

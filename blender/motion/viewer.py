@@ -1,10 +1,11 @@
-"""Build the portable V0.4 review page beside manifest.json."""
+"""Build the offline review page beside the exported manifest."""
 
 import hashlib
 import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -12,7 +13,7 @@ PAGE = r"""<!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>呆猫 · 动作库 V0.4</title>
+<title>呆猫 · 动作库 __VERSION__</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f5f1;color:#27282c;font:14px/1.45 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -30,7 +31,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 364px;gap:16px}
 section,nav{background:white;border:1px solid var(--line);border-radius:20px;padding:16px;min-width:0}
 section{display:flex;flex-direction:column;gap:14px}
 nav .row{padding:3px 4px 14px}
-#list{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#search{border:1px solid var(--line);color:var(--ink);background:white;
+  border-radius:9px;padding:10px 12px;font:inherit;cursor:text;margin-bottom:12px}
+#marks{display:flex;gap:6px;overflow-x:auto}
+#marks:empty,#list button[hidden]{display:none}
+#marks button{font-size:13px;background:#f8f8f6;border:1px solid var(--line)}
+#marks button:hover{color:var(--accent);border-color:currentColor}
+#marks small{padding-right:6px;font-variant-numeric:tabular-nums}
 button{cursor:pointer;border:0;background:transparent;color:inherit;font:inherit;border-radius:9px;
   min-height:34px;padding:6px 11px;white-space:nowrap;touch-action:manipulation}
 button:hover{background:#eeeae4}
@@ -38,9 +46,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .switch{padding:3px;border-radius:12px;background:#f4f3ef;gap:2px}
 .switch button{font-size:13px;min-height:30px}
 .switch [aria-pressed=true]{background:white;box-shadow:0 1px 4px #26211f20;font-weight:600}
-#list button{display:flex;align-items:center;justify-content:space-between;gap:4px;
+#list button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;
   height:clamp(40px,5.8vh,54px);padding:0 9px;background:#f8f8f6;font-size:13px}
-#list small{font-size:11px}
+#list small{font-size:11px;line-height:1.1}
 #list button:hover{background:#efede8}
 #list [aria-current=true],#list [aria-current=true]:hover,#repeat[aria-pressed=true]{
   color:var(--accent);background:#fcece5;box-shadow:inset 0 0 0 1px #edb6a7}
@@ -59,8 +67,10 @@ input{min-width:0;width:100%;margin:0;accent-color:var(--accent);cursor:pointer}
 footer{justify-content:center;gap:18px;flex-wrap:wrap;padding:18px 0}
 kbd{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);padding:1px 6px;border-radius:5px}
 @media(min-width:801px){
-  nav{display:flex;flex-direction:column;max-height:max(620px,calc(100vh - 94px))}
+  /* Keep the viewport fixed at cuts and while filtering the catalog. */
+  nav{display:flex;flex-direction:column;height:max(620px,calc(100vh - 94px))}
   #list{overflow-y:auto;overscroll-behavior:contain}
+  #marks.reserved{display:flex;height:44px;align-items:flex-start;scrollbar-width:thin}
 }
 @media(max-width:980px){
   main{grid-template-columns:minmax(0,1fr) 320px;gap:10px}
@@ -81,7 +91,7 @@ kbd{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);
 }
 </style>
 <header>
-  <div class="group"><span class="mark"></span><h1>呆猫动作库</h1><small>V0.4</small></div>
+  <div class="group"><span class="mark"></span><h1>呆猫动作库</h1><small>__VERSION__</small></div>
   <small id="format"></small>
 </header>
 <main>
@@ -118,8 +128,13 @@ kbd{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);
       </div>
       <button id="repeat" aria-pressed="true">循环</button>
     </div>
+    <div id="marks" role="group" aria-label="动作分解"></div>
   </section>
-  <nav aria-label="选择动作"><div class="row"><h2>动作目录</h2><small id="count"></small></div><div id="list"></div></nav>
+  <nav aria-label="选择动作">
+    <div class="row"><h2>动作目录</h2><small id="count" aria-live="polite"></small></div>
+    <input type="search" id="search" placeholder="搜索动作或分解姿势" aria-label="搜索动作或分解姿势">
+    <div id="list"></div>
+  </nav>
 </main>
 <footer>
   <span><kbd>空格</kbd> 播放 / 暂停</span><span><kbd>←</kbd> <kbd>→</kbd> 逐帧</span>
@@ -131,20 +146,18 @@ kbd{font:inherit;color:var(--ink);background:white;border:1px solid var(--line);
 'use strict';
 const $ = id => document.getElementById(id);
 const {fps,clips,sequence} = JSON.parse($('manifest').textContent);
+const breakdowns = __MARKS__;
 const names = {
-  Idle:'待机', Look:'张望', SleepIn:'入睡', Sleep:'熟睡', SleepOut:'醒来',
-  Working:'工作', Walk:'行走', Bow:'鞠躬', Done:'完成', Wave:'挥手', Error:'出错',
-  Listen:'侧耳听', Rub:'揉眼睛', Peekaboo:'躲猫猫', Dance:'摇摆舞',
-  FoxtailIdle:'举起狗尾巴草', Foxtail:'摇狗尾巴草',
-  Flutter:'追蝴蝶', Groove:'加速踏步', WorkLand:'半步收势',
+  ...__SHOWS__,
+  Idle:'待机', SleepIn:'入睡', Sleep:'熟睡', SleepOut:'醒来',
+  Working:'工作', Done:'完成', Error:'出错', Groove:'加速踏步', WorkLand:'半步收势',
   ThinkingIn:'开始思考', Thinking:'思考', ThinkingOut:'结束思考',
   WaitingIn:'开始等待', Waiting:'等待', WaitingOut:'结束等待',
-  Pet:'摸头', Caught:'偷看被发现', DragIn:'提起', Drag:'拖动', DragOut:'放下',
-  WorkIn:'起拍',WorkOut:'收拍',SideIn:'转身',SideRun:'侧身小跑',SideLook:'回头偷看',SideOut:'跳回正面',
-  Shades:'推墨镜',Ten:'给你十分',Clear:'击掌结算',Gong:'敲锣吓一跳',Drum:'太鼓加油',Photo:'赶上合照'
+  DragIn:'提起', Drag:'拖动', DragOut:'放下',
+  WorkIn:'起拍',WorkOut:'收拍',SideIn:'转身',SideRun:'侧身小跑',SideLook:'回头偷看',SideOut:'跳回正面'
 };
 const kinds = {loop:'循环',once:'单次',enter:'进入',hold:'保持',exit:'退出'};
-const video = document.querySelector('video'), bar = document.querySelector('input');
+const video = document.querySelector('video'), bar = document.querySelector('input[type=range]');
 const order = sequence.map(name => clips.findIndex(c => c.name === name));
 const track = '__TRACK__';
 if (!track) {
@@ -175,6 +188,25 @@ const tiles = clips.map(({name},i) => {
   $('list').append(button);
   return button;
 });
+const cues = clips.map(({name,frames}) => (breakdowns[name] || []).filter(([f]) => f < frames));
+$('marks').classList.toggle('reserved',cues.some(row => row.length));
+function revealCurrent() {
+  const list = $('list'), tile = tiles[index];
+  if (tile.hidden || list.scrollHeight <= list.clientHeight) return;
+  const top = tile.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  if (top < 0 || top + tile.offsetHeight > list.clientHeight) list.scrollTop += top;
+}
+$('search').oninput = e => {
+  const query = e.target.value.toLowerCase().trim();
+  let count = 0;
+  tiles.forEach((button,i) => {
+    const text = [button.textContent,...cues[i].map(([,label]) => label)].join(' ');
+    button.hidden = !text.toLowerCase().includes(query);
+    if (!button.hidden) count++;
+  });
+  $('count').textContent = count ? `${count} 个动作` : '没有匹配的动作';
+  revealCurrent();
+};
 function select(id, i) {
   Array.from($(id).children).forEach((b,j) => b.setAttribute('aria-pressed',j === i));
 }
@@ -208,14 +240,19 @@ function describe(i, step) {
   const {name,kind,frames} = clips[i];
   $('position').textContent = series ? `第 ${step+1} / ${order.length} 段` : '';
   tiles.forEach((b,j) => b.setAttribute('aria-current',i === j));
-  const list = $('list');
-  if (list.scrollHeight > list.clientHeight) {
-    const top = tiles[i].getBoundingClientRect().top - list.getBoundingClientRect().top;
-    if (top < 0 || top + tiles[i].offsetHeight > list.clientHeight) list.scrollTop += top;
-  }
+  revealCurrent();
   $('title').textContent = `${names[name] || ''}  ${name}`;
   $('detail').textContent = `${kinds[kind] || kind} · ${(frames/fps).toFixed(2)} 秒`;
   bar.max = frames;
+  $('marks').replaceChildren(...cues[i].map(([frame,label]) => {
+    const button = document.createElement('button');
+    const n = document.createElement('small');
+    n.textContent = `${frame+1}`;
+    button.append(n,label);
+    button.onclick = () => seek(frame+1);
+    return button;
+  }));
+  $('marks').scrollLeft = 0;
 }
 function openClip(i, all = false) {
   pendingFrame = null;
@@ -292,7 +329,7 @@ bar.oninput = () => seek(+bar.value);
 $('back').onclick = () => seek(+bar.value-1);
 $('forward').onclick = () => seek(+bar.value+1);
 document.addEventListener('keydown',e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target === $('search')) return;
   const actions = {
     ' ':toggle, ArrowLeft:$('back').onclick, ArrowRight:$('forward').onclick,
     Home:() => seek(1), End:() => seek(+bar.max), l:$('repeat').onclick,
@@ -389,10 +426,24 @@ def build_track(root, data):
 
 
 def main():
-    root = Path(os.getenv("DAIMAO_ASSETS") or Path(__file__).resolve().parents[1] / "local/v0.4")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from score import MARKS
+
+    from daimao.motion import SHOWS
+    from daimao.release import LOCAL_ROOT, VERSION
+
+    root = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)
     data = json.loads((root / "manifest.json").read_text(encoding="utf8"))
-    payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
-    page = PAGE.replace("__TRACK__", build_track(root, data)).replace("__DATA__", payload)
+    version = data.get("version", "0.4")
+    if version not in ("0.4", VERSION):
+        raise ValueError("Unknown review album")
+
+    def payload(value):
+        return json.dumps(value, ensure_ascii=False).replace("<", r"\u003c")
+
+    page = (PAGE.replace("__TRACK__", build_track(root, data)).replace("__VERSION__", f"V{version}")
+            .replace("__MARKS__", payload(MARKS if version == VERSION else {}))
+            .replace("__SHOWS__", payload(SHOWS)).replace("__DATA__", payload(data)))
     with tempfile.TemporaryDirectory(dir=root) as scratch:
         temp = Path(scratch) / "index.html"
         temp.write_text(page, encoding="utf8")

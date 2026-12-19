@@ -10,7 +10,7 @@ async function check(browser) {
   const page = await browser.newPage({offline:true});
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  const root = process.env.DAIMAO_ASSETS || path.join(__dirname,'../local/v0.4');
+  const root = process.env.DAIMAO_ASSETS || path.join(__dirname,'../local/v0.5');
   await page.goto(pathToFileURL(path.join(root,'index.html')).href);
   const manifest = JSON.parse(await page.locator('#manifest').textContent());
   assert.equal(manifest.fps,30);
