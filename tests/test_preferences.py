@@ -72,6 +72,40 @@ class RoutineTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.routine("interval", "Sleep", 30)
 
+    def test_pinning_the_playing_show_counts_it_as_the_first_play(self):
+        self.d.request("Wave")
+        self.assertEqual(self.step(1), [Frame("Wave", 1)])
+        self.routine("loop", "Wave")
+        self.routine("interval", "Wave", 5)
+        self.assertEqual(self.step(2), [Frame("Wave", 2), Frame("Wave", 3)])
+        self.assertEqual({f.clip for f in self.step(150)}, {"Idle"})
+        self.assertIn(Frame("Wave", 1), self.step(3))
+
+    def test_side_run_finishes_both_laps_then_rests_when_pinned(self):
+        self.routine("loop", "Side")
+        self.assertEqual(self.step(4)[-1], Frame("SideRun", 2))
+        self.routine("interval", "Side", 5)
+        self.assertEqual([f.clip for f in self.step(11)],
+                         ["SideRun"] * 4 + ["SideLook"] * 4 + ["SideOut"] * 3)
+        self.assertEqual({f.clip for f in self.step(150)}, {"Idle"})
+        self.assertIn(Frame("SideIn", 1), self.step(3))
+
+    def test_interval_edit_keeps_elapsed_rest_and_never_queues_a_second_play(self):
+        self.routine("interval", "Dance", 30)
+        self.assertEqual(self.step(1), [Frame("Dance", 1)])
+        self.routine("interval", "Dance", 10)
+        self.assertEqual(self.step(1), [Frame("Dance", 2)])
+        self.assertEqual({f.clip for f in self.step(90)}, {"Idle"})
+        self.routine("interval", "Dance", 5)
+        self.assertEqual({f.clip for f in self.step(60)}, {"Idle"})
+        self.assertIn(Frame("Dance", 1), self.step(3))
+
+    def test_new_interval_show_starts_at_the_next_cut(self):
+        self.routine("interval", "Dance", 30)
+        self.assertEqual(self.step(1), [Frame("Dance", 1)])
+        self.routine("interval", "Wave", 5)
+        self.assertEqual(self.step(2), [Frame("Dance", 2), Frame("Wave", 1)])
+
     def test_loop_no_skips_after_stall(self):
         self.routine("loop", "Wave")
         self.assertEqual([f.number for f in self.step(4)], [1, 2, 3, 1])

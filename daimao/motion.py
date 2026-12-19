@@ -178,9 +178,17 @@ class Director:
 
     def set_routine(self, mode, show=None, interval=30):
         validate_routine(self.shows, mode, show, interval)
+        playing = "Side" if self._clip in _PROFILE else self._clip
+        if mode != "interval" or show == playing:
+            # The current performance counts. Start the rest when it finishes.
+            self._next_idle = None
+        elif self.mode != "interval" or show != self.show:
+            self._next_idle = self._clock
+        elif self._next_idle is not None and self._next_idle > self._clock:
+            # Editing the duration while resting preserves time already spent idle.
+            self._next_idle += interval - self.interval
         self.mode, self.show, self.interval = mode, show, interval
         self._sleep = False
-        self._next_idle = self._clock if mode == "interval" else None
 
     def request(self, name):
         if name not in self.shows:
