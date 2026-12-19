@@ -6,8 +6,8 @@ import sys
 from collections import OrderedDict
 from time import monotonic
 
-import cairo
-import gi
+import cairo  # pyright: ignore[reportMissingImports]
+import gi  # pyright: ignore[reportMissingImports]
 from PIL import Image
 
 from .assets import SIZES, Album, data_home
@@ -26,7 +26,7 @@ except ImportError:
     gi.require_foreign("cairo")
 
 # PyGObject resolves namespaces at runtime via GObject introspection.
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402  # pyright: ignore[reportAttributeAccessIssue]
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
 SOURCES = {"standalone": "独立陪伴", "codex": "Codex", "dsh": "DSH"}
 LABEL = 38

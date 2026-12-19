@@ -1,0 +1,27 @@
+name: 报告问题
+description: 呆猫的实际行为与预期不同
+body:
+  - type: markdown
+    attributes:
+      value: 这里公开可见。请用虚构示例，勿粘贴个人路径、会话、密钥、完整日志或上传角色素材。
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 呆猫版本或提交、Linux 发行版、X11 或 XWayland、独立模式或绑定的助手及版本。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样重现？
+      description: 从启动方式开始，按顺序写出操作和出现频率。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 原本期待什么？实际发生了什么？
+      description: 如有报错，只摘录脱敏后的关键行。
+    validations:
+      required: true

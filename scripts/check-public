@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+
+home=$(mktemp -d)
+trap 'rm -rf -- "$home"' EXIT
+clean=(env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8
+       PYTHONDONTWRITEBYTECODE=1)
+
+for tool in git python3 ruff pyright ffmpeg ffprobe node; do
+    command -v "$tool" >/dev/null || { echo "缺少依赖：$tool" >&2; exit 1; }
+done
+"${clean[@]}" python3 -c '
+import sys
+import yaml
+from PIL import features
+if sys.version_info < (3, 10) or not features.check("webp"):
+    sys.exit("需要 Python 3.10+ 和支持 WebP 的 Pillow")
+'
+"${clean[@]}" node -e 'if (parseInt(process.versions.node) < 22) throw Error("需要 Node.js 22+")'
+"${clean[@]}" ffmpeg -hide_banner -encoders | grep -w libvpx-vp9 || {
+    echo "需要支持 libvpx-vp9 的 FFmpeg" >&2
+    exit 1
+}
+
+failed=0
+check() {
+    printf '\n==> %s\n' "$*"
+    if ! "${clean[@]}" "$@"; then
+        printf '失败：%s\n' "$*" >&2
+        failed=1
+    fi
+}
+if [[ -e .git ]]; then
+    check python3 -IB scripts/public_files.py
+elif [[ ${CI:-} == true ]]; then
+    echo "CI 必须使用 Git 检出" >&2
+    exit 1
+else
+    echo "源码压缩包没有 Git 索引，跳过公开文件检查"
+fi
+check ruff check --no-cache --config ruff.toml .
+check pyright --pythonversion 3.10 daimao
+check python3 -B -m unittest discover -s tests -v
+check python3 -B -m unittest discover -s blender/motion -v
+check node --test --test-concurrency=1 tests/*.test.mjs
+exit "$failed"

@@ -1,0 +1,20 @@
+name: 功能建议
+description: 描述一个你希望呆猫支持的场景
+body:
+  - type: markdown
+    attributes:
+      value: 这里公开可见。请用虚构示例，勿提交私人信息、会话、密钥或角色素材。
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你在做什么？遇到了什么困难？
+      description: 请说明使用的是独立模式还是绑定了助手，以及目前的处理办法。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 希望呆猫怎样响应？
+      description: 举一个具体例子，说明触发条件和你期望看到的结果。
+    validations:
+      required: true
