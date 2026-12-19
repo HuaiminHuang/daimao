@@ -105,11 +105,11 @@ def input_mask(xid, size):
 
 def replay():
     sys.path.insert(0, str(ROOT))
-    import cairo
+    import cairo  # pyright: ignore[reportMissingImports]
     from PIL import Image, ImageChops, ImageDraw, ImageGrab
 
     from daimao.assets import Album
-    from daimao.desktop import LABEL, Companion, Gtk
+    from daimao.desktop import LABEL, Companion, Gtk  # pyright: ignore[reportAttributeAccessIssue]
     from daimao.motion import Frame
     from daimao.release import LOCAL_ROOT
 
@@ -123,6 +123,12 @@ def replay():
     w.move(140, 160)
     subprocess.run(["xsetroot", "-solid", "#526377"], check=True)
     painted = []
+
+    def current() -> Frame:
+        frame = pet.frame
+        if frame is None:
+            case.fail("Companion did not prepare its first frame")
+        return frame
 
     def paint(clock):
         if not painted or painted[-1][1:] != (pet.frame, pet.label, pet.size):
@@ -144,42 +150,46 @@ def replay():
     issues = []
 
     def shot(clip, number, label):
-        wait(lambda: pet.frame.clip == clip and pet.frame.number >= number and pet.label == label)
+        wait(lambda: current().clip == clip and current().number >= number and pet.label == label)
+        frame = current()
         w.get_display().sync()
         x, y = w.get_position()
         width, height = w.get_size()
         box = (x, y, x + width, y + height)
         screen = ImageGrab.grab(tuple(v * scale for v in box), xdisplay=os.environ["DISPLAY"])
         mask = input_mask(w.get_window().get_xid(), screen.size)
-        case.assertGreaterEqual(mask.getbbox()[1], LABEL * scale)
+        bounds = mask.getbbox()
+        if bounds is None:
+            case.fail(f"empty input mask at {frame}")
+        case.assertGreaterEqual(bounds[1], LABEL * scale)
         body = (0, LABEL * scale, width * scale, height * scale)
         rgb = screen.crop(body)
-        with Image.open(album.path(pet.frame)) as raw:
+        with Image.open(album.path(frame)) as raw:
             model = raw.resize(rgb.size)
         alpha = model.getchannel("A")
-        solid = alpha.point(lambda a: 255 if a == 255 else 0)
+        solid = alpha.point([0] * 255 + [255])
         diff = ImageChops.difference(rgb, model.convert("RGB")).convert("L")
-        case.assertLess(ImageChops.multiply(diff, solid).point(lambda d: d > 10).histogram()[1], 50)
-        silhouette = alpha.point(lambda a: 255 if a >= 128 else 0)
+        case.assertLess(sum(ImageChops.multiply(diff, solid).histogram()[11:]), 50)
+        silhouette = alpha.point([0] * 128 + [255] * 128)
         mismatch = ImageChops.difference(mask.crop(body), silhouette).histogram()[255]
         case.assertLess(mismatch, rgb.width**2 * 0.01)
         case.assertEqual(rgb.getpixel((0, 0)), (82, 99, 119))
         text = screen.crop((0, 0, width * scale, LABEL * scale)).convert("L")
-        ink = text.point(lambda v: 255 if v > 180 else 0).getbbox()
+        ink = text.point([0] * 181 + [255] * 75).getbbox()
         case.assertEqual(bool(ink), bool(label))
         if ink:
             offset = (ink[0] + ink[2] - text.width) / (2 * scale)
             black = sum(text.histogram()[:5]) / scale**2
             if abs(offset) > 3 or black > 50:
                 issues.append(f"{scale}x {label}: text offset {offset:+.1f}px, black area {black:.0f}px²")
-        bottom = mask.getbbox()[3] / scale
+        bottom = bounds[3] / scale
         if clip in ("Idle", "Waiting"):
             case.assertAlmostEqual(bottom, pet.foot, delta=3)
         i = len(samples)
         left, top = i % 6 * 240, i // 6 * 308
         thumb = screen.resize((240, round(height * 240 / width)))
         sheet.paste(thumb, (left, top + 278 - thumb.height))
-        draw.text((left + 10, top + 286), f"{scale}x   {width}px   {clip}   {pet.frame.number:03}", fill="white")
+        draw.text((left + 10, top + 286), f"{scale}x   {width}px   {clip}   {frame.number:03}", fill="white")
         samples.append((clip, bottom, mismatch))
 
     def pointer(x, y, *actions):
@@ -222,9 +232,10 @@ def replay():
             order = "BGRA" if sys.byteorder == "little" else "ARGB"
             image = Image.frombytes("RGBA", (pixels, pixels), bytes(canvas.get_data()), "raw", order)
             box = image.getchannel("A").getbbox()
-            case.assertIsNotNone(box)
             with Image.open(album.path(frame)) as source:
                 expected = source.getchannel("A").getbbox()
+            if box is None or expected is None:
+                case.fail(f"empty frame at {frame}: drawn={box}, source={expected}")
             for edge, ref in zip(box, expected):
                 case.assertAlmostEqual(edge, ref * pixels / 768, delta=2)
             tile = image.crop(box)
@@ -238,7 +249,7 @@ def replay():
                 case.assertLess(repeats / (height - 1), .02, (frame, scale, pet.size, repeats))
         print(f"{scale}x {pet.size}px: native detail checked at {pixels} physical pixels", flush=True)
 
-    wait(lambda: w.get_position() == (140, 160) and pet.frame.number > 1)
+    wait(lambda: w.get_position() == (140, 160) and current().number > 1)
     measure_idle()
     shot("Idle", 1, "")
     anchor = pet.anchor()
@@ -253,7 +264,7 @@ def replay():
     wait(lambda: len(painted) > before)
     case.assertIsNone(pet._press)
     subprocess.run(["xdotool", "mouseup", "1"], check=True)
-    case.assertEqual(pet.frame.clip, "Idle")
+    case.assertEqual(current().clip, "Idle")
     pointer(120, 150, "click", "1")
     shot("Pet", 10, "")
     pointer(120, 150, "mousedown", "1")
@@ -261,7 +272,7 @@ def replay():
     shot("Drag", 5, "")
     case.assertEqual(w.get_position(), (200, 190))
     subprocess.run(["xdotool", "mouseup", "1", "mousemove", "1", "1"], check=True)
-    wait(lambda: pet.frame.clip == "Idle")
+    wait(lambda: current().clip == "Idle")
 
     js = """
         import {apply} from './adapters/dsh/index.js'
@@ -289,7 +300,7 @@ def replay():
             shot(clip, n, "DSH · " + status)
             if clip == "Waiting":
                 pointer(120, 19, "mousedown", "1")
-                wait(lambda: pet.frame.number >= 24)
+                wait(lambda: current().number >= 24)
                 case.assertIsNone(pet._press)
                 subprocess.run(["xdotool", "mouseup", "1"], check=True)
     case.assertEqual(node.returncode, 0)
@@ -325,8 +336,8 @@ def replay():
     ) as node:
         print("turn/start\ntool/call", file=node.stdin, flush=True)
         wait(lambda: pet.label == "DSH · 正在执行")
-        case.assertEqual(pet.frame.clip, "SideLook")
-        wait(lambda: pet.frame.clip == "SideOut")
+        case.assertEqual(current().clip, "SideLook")
+        wait(lambda: current().clip == "SideOut")
         shot("Working", 8, "DSH · 正在执行")
         print("tool/call q ask_user_question", file=node.stdin, flush=True)
         shot("Waiting", 14, "DSH · 等待回答")
@@ -335,10 +346,10 @@ def replay():
         shot("Drag", 5, "DSH · 等待回答")
         print("tool/result q", file=node.stdin, flush=True)
         wait(lambda: pet.label == "DSH · 正在执行")
-        case.assertEqual(pet.frame.clip, "Drag")
+        case.assertEqual(current().clip, "Drag")
         subprocess.run(["xdotool", "mouseup", "1", "mousemove", "1", "1"], check=True)
         shot("DragOut", 10, "DSH · 正在执行")
-        wait(lambda: pet.frame.clip == "Working")
+        wait(lambda: current().clip == "Working")
     case.assertEqual(node.returncode, 0)
     pet.close()
     print(

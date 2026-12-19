@@ -277,7 +277,7 @@ def _state(action: str, assets: Path | None = None, source: Path | None = None):
         return root, source
 
 
-def manage(action: str, assets: Path, source: Path | None = None) -> bool:
+def manage(action: str, assets: Path | None, source: Path | None = None) -> bool:
     if action not in ("install", "status", "uninstall"):
         raise ValueError(action)
     return _state(action, assets, source) is not None

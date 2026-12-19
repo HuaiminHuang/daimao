@@ -17,7 +17,8 @@ class PaletteTest(unittest.TestCase):
         strip.putdata(rows)
         for skin, channel in (("mint", 1), ("rose", 0)):
             result = recolor(strip, skin)
-            pixels = [result.getpixel((i, 0)) for i in range(len(rows))]
+            self.assertEqual(result.mode, "RGBA")
+            pixels = list(zip(*(band.tobytes() for band in result.split())))
             self.assertTrue(all(c[channel] > c[2] > c[1-channel] for c in pixels))
             self.assertTrue(all(a[channel] < b[channel] for a, b in zip(pixels, pixels[1:])))
 
@@ -32,6 +33,8 @@ class PaletteTest(unittest.TestCase):
         for name, dominant in (("mint", 1), ("rose", 0)):
             result = recolor(original, name)
             color = result.getpixel((0, 0))
+            if not isinstance(color, tuple) or len(color) != 4:
+                self.fail(f"expected an RGBA pixel, got {color}")
             self.assertEqual(color[3], 131)
             self.assertGreater(color[dominant], color[2] + 10)
             for i in range(1, 6):

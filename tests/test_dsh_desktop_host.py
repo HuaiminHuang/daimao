@@ -15,7 +15,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-SOURCE = os.environ.get("DAIMAO_DSH_DESKTOP_ROOT")
+SOURCE = os.environ.get("DAIMAO_DSH_DESKTOP_ROOT", "")
 REPO = Path(__file__).resolve().parent.parent
 OBSERVE = """
 const {app} = require('electron')
@@ -285,13 +285,23 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, re.sub(r"https?://\S+", "[URL]", result.stderr[-2400:]))
 
 
+class ProviderServer(ThreadingHTTPServer):
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), LocalProvider)
+        self.pending = queue.Queue()
+        self.replies = queue.Queue()
+        self.paused = threading.Event()
+        self.release = threading.Event()
+
+
 class LocalProvider(BaseHTTPRequestHandler):
-    def log_message(self, *args):
+    def log_message(self, format, *args):
         pass
 
     def do_GET(self):
         if self.path != "/hold":
             return self.send_error(404)
+        assert isinstance(self.server, ProviderServer)
         self.server.paused.set()
         if not self.server.release.wait(25):
             return self.send_error(504)
@@ -308,6 +318,7 @@ class LocalProvider(BaseHTTPRequestHandler):
         delta = {"role": "assistant", "content": "Local title"}
         reason = "stop"
         if request.get("tools"):
+            assert isinstance(self.server, ProviderServer)
             self.server.pending.put(request["messages"])
             try:
                 name, args = self.server.replies.get(timeout=25)
@@ -445,12 +456,8 @@ def check(gui):
         listener.settimeout(0.25)
         node = Path(os.environ["DSH_DESKTOP_PRIMARY_RUNTIME_DIR"]) / "dependencies/node/bin/node"
         Path("parent.mjs").write_text(HOST)
-        if gui:
-            provider = ThreadingHTTPServer(("127.0.0.1", 0), LocalProvider)
-            provider.pending = queue.Queue()
-            provider.replies = queue.Queue()
-            provider.paused = threading.Event()
-            provider.release = threading.Event()
+        provider = ProviderServer() if gui else None
+        if provider is not None:
             entries.append(fixture(profile, provider.server_port))
             threading.Thread(target=provider.serve_forever, daemon=True).start()
         (profile / "cordis.patch.yml").write_text(json.dumps([{"insert": entries}]))
@@ -497,7 +504,7 @@ def check(gui):
                 assert b"dsh-desktop-host/lib/index.js" in (proc / "cmdline").read_bytes()
                 assert f"PPid:\t{child.pid}" in (proc / "status").read_text().splitlines()
 
-            if not gui:
+            if provider is None:
                 check_probe()
             else:
                 from PIL import ImageGrab
@@ -508,8 +515,8 @@ def check(gui):
                 samples = []
                 while child.poll() is None and time.monotonic() < deadline:
                     screen = ImageGrab.grab(xdisplay=os.environ["DISPLAY"])
-                    if screen.getcolors(128) is None and screen.getbbox():
-                        x, y, right, bottom = screen.getbbox()
+                    if screen.getcolors(128) is None and (bounds := screen.getbbox()):
+                        x, y, right, bottom = bounds
                         if dest := os.getenv("DAIMAO_GUI_PROOF"):
                             screen.save(dest)
                         if right-x == 600 and bottom-y == 728:
@@ -535,7 +542,7 @@ def check(gui):
                 check_probe()
                 check_turn(child, provider, listener, visible[-1], dest, deadline)
         finally:
-            if gui:
+            if provider is not None:
                 child.terminate()
                 provider.release.set()
                 provider.shutdown()

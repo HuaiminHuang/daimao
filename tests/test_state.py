@@ -26,7 +26,7 @@ class TrackerTests(unittest.TestCase):
         self.assertNotIn("secret", repr(before))
         self.assertRegex(before.label, "[一-龥]")
         with self.assertRaises(AttributeError):
-            before.state = "done"
+            setattr(before, "state", "done")
         t.bind("dsh")
         t.feed(codex("interrupted"), 3)
         self.assertFalse(t.view(3).connected)

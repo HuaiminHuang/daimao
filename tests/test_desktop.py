@@ -29,7 +29,7 @@ class DesktopTest(unittest.TestCase):
 
     def setUp(self):
         self.assertIsNotNone(importlib.util.find_spec("daimao.desktop"), "missing desktop")
-        from daimao.desktop import Companion, Gtk
+        from daimao.desktop import Companion, Gtk  # pyright: ignore[reportAttributeAccessIssue]
 
         self.Gtk = Gtk
         env = patch.dict(
@@ -47,6 +47,13 @@ class DesktopTest(unittest.TestCase):
             self.Gtk.main_iteration()
         self.pet.refresh()
         self.Gtk.main_iteration_do(False)
+
+    @property
+    def frame(self) -> Frame:
+        frame = self.pet.frame
+        if frame is None:
+            self.fail("Companion did not prepare its first frame")
+        return frame
 
     def wait(self, check, timeout=2):
         deadline = time.monotonic() + timeout
@@ -80,7 +87,7 @@ class DesktopTest(unittest.TestCase):
         seen = []
 
         def painted(clock):
-            frame = self.pet.frame
+            frame = self.frame
             if not seen or frame != seen[-1]:
                 seen.append(frame)
 
@@ -100,7 +107,7 @@ class DesktopTest(unittest.TestCase):
         self.wait_for_gtk(lambda: self.pet.view.state == "waiting")
         self.assertEqual(self.pet.frame, paused)
         self.pet.window.show()
-        self.wait_for_gtk(lambda: self.pet.frame.clip == "WaitingIn")
+        self.wait_for_gtk(lambda: self.frame.clip == "WaitingIn")
         self.assertIn("确认", self.pet.label)
 
     def test_status_changes_before_pose_and_binding_discards_old_sessions(self):
@@ -108,20 +115,20 @@ class DesktopTest(unittest.TestCase):
         self.pet.bind("dsh")
         packet = dict(source="dsh", session="other", turn="2")
         self.send(**packet, seq=0, event="start")
-        self.wait(lambda: self.pet.frame.clip == "Thinking")
+        self.wait(lambda: self.frame.clip == "Thinking")
         self.send(**packet, seq=1, event="approval_start", id="x")
         self.wait(lambda: self.pet.view.state == "waiting")
         self.assertIn("确认", self.pet.label)
-        self.assertNotEqual(self.pet.frame.clip, "Waiting")
-        self.wait(lambda: self.pet.frame.clip == "Waiting")
+        self.assertNotEqual(self.frame.clip, "Waiting")
+        self.wait(lambda: self.frame.clip == "Waiting")
         self.pet.bind("codex")
         self.send(**packet, seq=3, event="completed")
         self.update()
         self.assertFalse(self.pet.view.connected)
         self.assertEqual(self.pet.label, "")
-        self.assertIn(self.pet.frame.clip, ("Waiting", "WaitingOut"))
-        self.wait(lambda: self.pet.frame.clip == "WaitingOut")
-        self.wait(lambda: self.pet.frame.clip == "Idle")
+        self.assertIn(self.frame.clip, ("Waiting", "WaitingOut"))
+        self.wait(lambda: self.frame.clip == "WaitingOut")
+        self.wait(lambda: self.frame.clip == "Idle")
         self.pet.bind("standalone")
         self.assertFalse((self.base / "daimao/events.sock").exists())
 
@@ -130,18 +137,18 @@ class DesktopTest(unittest.TestCase):
         old = dict(source="dsh", session="one", turn="2")
         self.send(**old, event="start", seq=0)
         self.send(**old, event="tool_start", seq=1, id="job")
-        self.wait(lambda: self.pet.frame.clip == "Working" and self.pet.frame.number >= 5)
+        self.wait(lambda: self.frame.clip == "Working" and self.frame.number >= 5)
         self.pet.bind("codex")
         self.send(**old, event="completed", seq=2)
         self.update()
-        self.assertEqual(self.pet.frame.clip, "Working")
+        self.assertEqual(self.frame.clip, "Working")
         self.assertEqual(self.pet.label, "")
         self.send(source="codex", session="two", turn="3", event="start")
         self.wait(lambda: self.pet.view.state == "thinking")
         self.assertEqual(self.pet.label, "Codex · 处理中")
-        self.wait(lambda: self.pet.frame.clip == "WorkLand")
-        self.wait(lambda: self.pet.frame.clip == "ThinkingIn")
-        self.wait(lambda: self.pet.frame.clip == "Thinking")
+        self.wait(lambda: self.frame.clip == "WorkLand")
+        self.wait(lambda: self.frame.clip == "ThinkingIn")
+        self.wait(lambda: self.frame.clip == "Thinking")
 
     def test_rebind_discards_connections_accepted_before_the_switch(self):
         self.pet.bind("codex")
@@ -161,14 +168,14 @@ class DesktopTest(unittest.TestCase):
         packet = dict(source="dsh", session="long", turn="0")
         self.send(**packet, event="start", seq=0)
         self.send(**packet, event="tool_start", seq=1, id="job")
-        self.wait(lambda: self.pet.frame.clip == "Groove", timeout=4)
+        self.wait(lambda: self.frame.clip == "Groove", timeout=4)
         self.assertEqual(self.pet.label, "DSH · 正在执行")
         self.send(**packet, event="approval_start", seq=2, id="ask")
         self.wait(lambda: self.pet.view.state == "waiting")
         self.assertIn("确认", self.pet.label)
-        self.assertEqual(self.pet.frame.clip, "Groove")
-        self.wait(lambda: self.pet.frame.clip == "WorkOut")
-        self.wait(lambda: self.pet.frame.clip == "Waiting")
+        self.assertEqual(self.frame.clip, "Groove")
+        self.wait(lambda: self.frame.clip == "WorkOut")
+        self.wait(lambda: self.frame.clip == "Waiting")
 
     def test_real_codex_process_to_desktop(self):
         self.pet.bind("codex")
@@ -218,7 +225,7 @@ class DesktopTest(unittest.TestCase):
         )
         self.wait(lambda: self.pet.view.state == "waiting")
         self.send(source="dsh", session="a", turn="0", event="completed", seq=3)
-        self.wait(lambda: self.pet.frame.clip == "Done")
+        self.wait(lambda: self.frame.clip == "Done")
         self.assertIn("完成", self.pet.label)
 
     def test_size_anchors_the_feet_and_draws_at_physical_resolution(self):
@@ -260,9 +267,9 @@ class DesktopTest(unittest.TestCase):
             self.update()
 
         move(-32, 98, "click", "1")
-        self.assertEqual(self.pet.frame.clip, "Idle")
+        self.assertEqual(self.frame.clip, "Idle")
         move(0, 98, "click", "1")
-        self.wait(lambda: self.pet.frame.clip == "Pet")
+        self.wait(lambda: self.frame.clip == "Pet")
         move(0, 98, "mousedown", "1")
         move(50, 124)
         self.wait(lambda: self.pet.director.dragging)
@@ -289,7 +296,7 @@ class DesktopTest(unittest.TestCase):
         self.send(source="dsh", session="s", turn="0", seq=2, event="approval_start", id="a")
         self.wait(lambda: self.pet.view.state == "waiting")
         self.pet.play("Gong")
-        self.wait(lambda: self.pet.frame.clip == "Waiting")
+        self.wait(lambda: self.frame.clip == "Waiting")
         self.assertEqual(self.pet.view.state, "waiting")
 
 

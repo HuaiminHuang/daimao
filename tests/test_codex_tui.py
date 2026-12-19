@@ -21,7 +21,7 @@ SHEET = ASSETS / "codex/daimao/spritesheet.webp"
 class CodexTuiTest(unittest.TestCase):
     @contextmanager
     def picker(self, home):
-        import pexpect
+        import pexpect  # pyright: ignore[reportMissingModuleSource]
 
         binary = Path.home() / (
             ".local/lib/node_modules/@openai/codex/node_modules/@openai/"

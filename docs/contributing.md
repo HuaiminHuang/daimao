@@ -13,7 +13,7 @@
 ## 公开检查依赖
 
 - Linux、Bash、Git、Python 3.10+、PyYAML 和支持 WebP 的 Pillow；临时目录需支持硬链接和 Unix 套接字。
-- Ruff、Microsoft Pyright、Node.js 22+ 与 npm。Pyright 按 Python 3.10 检查 `daimao`，保留缺失导入诊断。GTK、GI 和 Cairo 仅供桌面运行时使用，动态绑定的例外应限于具体导入行。
+- Ruff、Microsoft Pyright、Node.js 22+ 与 npm。Pyright 按 Python 3.10 检查 `daimao`、`scripts`、`tests` 下的 Python 文件。保留缺失导入诊断；GTK、GI、Cairo 等动态绑定和终端选测依赖 `pexpect` 的例外仅限对应导入行。
 - `ffmpeg`（支持 `libvpx-vp9`）和 `ffprobe`。CI 使用 Ubuntu 24.04 的 `ffmpeg` 软件包。已有两者时，在仓库根目录执行以下命令，临时安装其余检查工具：
 
 ```bash

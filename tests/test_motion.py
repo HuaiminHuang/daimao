@@ -76,9 +76,8 @@ class MotionTest(unittest.TestCase):
 
     def test_refresh_jitter_does_not_slow_the_animation_clock(self):
         idle = View("idle", "", 0, False)
-        for tick in range(301):
-            frame = self.player.advance(idle, tick * 0.019)
-        self.assertEqual((frame.clip, frame.number), ("Idle", 22))
+        frames = [self.player.advance(idle, tick * 0.019) for tick in range(301)]
+        self.assertEqual((frames[-1].clip, frames[-1].number), ("Idle", 22))
 
     def test_state_changes_do_not_skip_entrances_or_exits(self):
         played = {}
@@ -157,16 +156,19 @@ class MotionTest(unittest.TestCase):
                     player = Director(LENGTHS, now=0)
                     if clip == "Sleep":
                         player.request("Sleep")
-                    for i in range(entry + peak):
-                        frame = player.advance(View(state, "", 1, True), i / 30)
+                    view = View(state, "", 1, True)
+                    frames = [player.advance(view, i / 30) for i in range(entry + peak)]
+                    frame = frames[-1]
                     self.assertEqual((frame.clip, frame.number), (clip, peak))
-                    for tick in range(1, deadline + 1):
-                        next_frame = player.advance(View("interrupted", "", 1, True), (i + tick) / 30)
+                    for tick in range(len(frames), len(frames) + deadline):
+                        next_frame = player.advance(View("interrupted", "", 1, True), tick / 30)
                         if next_frame.clip != clip:
+                            self.assertEqual(next_frame.clip, clip + "Out")
                             break
                         self.assertLessEqual(abs(next_frame.number - frame.number), 3)
                         frame = next_frame
-                    self.assertEqual(next_frame.clip, clip + "Out")
+                    else:
+                        self.fail(f"{clip} did not start its exit in {deadline} ticks")
                     self.assertTrue(frame.number <= safe[0] or frame.number >= safe[1], frame)
 
     def test_manual_show_leaves_idle_without_skipping_a_breath_or_blink(self):
@@ -185,12 +187,13 @@ class MotionTest(unittest.TestCase):
     def test_auto_shows_wait_for_natural_breaths_and_avoid_recent_choices(self):
         idle = View("idle", "", 1, True)
         shows = []
-        prev = None
-        quiet = 0
-        for i in range(30 * 240):
+        prev = self.player.advance(idle, 0)
+        self.assertEqual((prev.clip, prev.number), ("Idle", 1))
+        quiet = 1
+        for i in range(1, 30 * 240):
             frame = self.player.advance(idle, i / 30)
             if frame.clip == "Idle":
-                if prev and prev.clip == "Idle":
+                if prev.clip == "Idle":
                     self.assertEqual(frame.number, prev.number % 150 + 1)
                 quiet += 1
             elif frame.number == 1:
@@ -350,14 +353,12 @@ class MotionTest(unittest.TestCase):
     def test_wake_and_source_reset_clear_pending_actions(self):
         self.player.request("Sleep")
         self.assertIn("Sleep", self.play("idle", 125))
-        waking = []
-        for _ in range(120):
-            pose = self.player.advance(View("thinking", "", 1, True), self.ticks / 30)
-            if pose.clip == "SleepOut":
-                waking.append(pose.number)
-            self.ticks += 1
+        thinking = View("thinking", "", 1, True)
+        poses = [self.player.advance(thinking, (self.ticks + i) / 30) for i in range(120)]
+        self.ticks += len(poses)
+        waking = [pose.number for pose in poses if pose.clip == "SleepOut"]
         self.assertEqual(waking, list(range(1, 86)))
-        self.assertEqual(pose.clip, "Thinking")
+        self.assertEqual(poses[-1].clip, "Thinking")
         self.player.request("Ten")
         self.player.reset(self.ticks / 30)
         self.assertEqual(self.play("idle", 151), ["Idle"])

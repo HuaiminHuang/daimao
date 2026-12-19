@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = os.environ.get("DAIMAO_CODEX_BIN")
+BIN = os.environ.get("DAIMAO_CODEX_BIN", "")
 
 
 @unittest.skipUnless(BIN, "set DAIMAO_CODEX_BIN for offline Codex acceptance")
