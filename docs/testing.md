@@ -33,18 +33,20 @@ env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 python3 -B -m unittest discover -s
 
 ## 选测：独立桌宠
 
-准备[桌宠依赖](../README.md#运行独立桌宠)、`xvfb-run`、`xauth`、`xdotool` 和 `dbus-run-session`。测试会移动指针、点击和拖动，**只在隔离的虚拟屏幕中启用 `DAIMAO_XVFB=1`**。以下两项默认使用合成素材：
+准备[桌宠依赖](desktop.md#运行独立桌宠)、`xvfb-run`、`xauth`、`xdotool` 和 `dbus-run-session`。测试会移动指针、点击和拖动，**只在隔离的虚拟屏幕中启用 `DAIMAO_XVFB=1`**。以下测试默认使用合成素材：
 
 ```sh
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
   python3 -B -m unittest discover -s tests -p test_desktop.py -v
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a \
   python3 -B -m unittest discover -s tests -p test_session.py -v
+DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
+  python3 -B -m unittest discover -s tests -p test_panel.py -v
 ```
 
-第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.4`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.4` 检查全部 PNG。
+第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.5`。第三项检查任务面板、搜索和常驻。各组可用 `GDK_SCALE=1` 和 `GDK_SCALE=2` 分别验证；大倍率下给 `xvfb-run` 加 `-s '-screen 0 2560x1800x24 -nolisten tcp'`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.5` 检查全部 PNG。
 
-正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.4`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。
+正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.5`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。
 
 ## 选测：真实宿主与图集
 
@@ -60,15 +62,15 @@ DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 | 测试文件 | 启用条件与范围 |
 |---|---|
 | `test_codex_host.py` | `DAIMAO_CODEX_BIN` 指向原生可执行文件。用 `bwrap` 检查 [Hooks](codex.md) 登记、模拟投递和卸载，无需图集。 |
-| `test_codex_tui.py` | `DAIMAO_CODEX_TUI=1`，另需 `pexpect`、`bwrap`、脚本指定的 CLI 和 `blender/local/v0.4/codex/daimao/`。与 V3 共存测试还需 `daimao-mini/`。见[终端 `/pets`](pet.md)。 |
-| `test_codex_desktop.py` | `DAIMAO_CODEX_DESKTOP_OUTPUT` 指向私有临时目录。需脚本指定的桌面客户端和 `blender/local/v0.4/codex/daimao-mini/`，只检查[未登录启动与截图](codex-desktop.md)。 |
+| `test_codex_tui.py` | `DAIMAO_CODEX_TUI=1`，另需 `pexpect`、`bwrap`、脚本指定的 CLI 和 `blender/local/v0.5/codex/daimao/`。与 V3 共存测试还需 `daimao-mini/`。见[终端 `/pets`](pet.md)。 |
+| `test_codex_desktop.py` | `DAIMAO_CODEX_DESKTOP_OUTPUT` 指向私有临时目录。需脚本指定的桌面客户端和 `blender/local/v0.5/codex/daimao-mini/`，只检查[未登录启动与截图](codex-desktop.md)。 |
 | `test_dsh.py`、`dsh.test.mjs` | 前者用 `DSH_APP_BOOT` 指向构建后的 app-boot JS，后者用 `DSH_SOURCE` 指向已构建的 DSH 源码根目录。 |
 | `dsh-web.test.mjs` | 设置 `DSH_SOURCE` 或 `DSH_CLI_MODULES`（包含 `@deepseek-ai/dsh` 的 `node_modules`），用 `bwrap` 检查[原生 Web 观察器](dsh.md#离线-web-集成验收)。 |
 | `dsh-ui.test.mjs` | `DAIMAO_UI_MODULES` 指向含 React 18、React DOM 和 Playwright 的 `node_modules`。按 [UI 验证](dsh-ui.md#离线验证)在 Xvfb 运行；可用 `DAIMAO_ASSETS` 指向含 `dsh-ui/animation.webp` 的目录。 |
 | `dsh-client.test.mjs` | Web 入口变量任选其一，另设 `DAIMAO_UI_MODULES`（需 Playwright）和 `DAIMAO_UI_CHROMIUM`（浏览器路径）。用本地模拟服务驱动真实 Web 客户端。 |
 | `test_dsh_desktop_host.py` | `DAIMAO_DSH_DESKTOP_ROOT` 指向[已构建的 Linux 源码树](dsh-desktop.md)。观察器测试需 `bwrap`，另设 `DAIMAO_DSH_DESKTOP_GUI=1` 才运行 Electron。 |
 
-真实 DSH Web 客户端和 Electron 测试会重建子进程环境，请将图集放在 `blender/local/v0.4/dsh-ui/animation.webp`。详见 [DSH GUI 测试范围](dsh.md#真实宿主-gui-冒烟范围)。
+真实 DSH Web 客户端和 Electron 测试会重建子进程环境，请将完整素材放在 `blender/local/v0.5`，包括 `dsh-ui/animation.webp`。详见 [DSH GUI 测试范围](dsh.md#真实宿主-gui-冒烟范围)。
 
 ## 选测：制作与评审工具
 

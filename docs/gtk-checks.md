@@ -1,10 +1,10 @@
-# GTK 正式素材验收 · V0.4
+# GTK 正式素材验收
 
 在仓库根目录运行。[验收脚本](../tests/test_gtk_album.py)固定读取
-`blender/local/v0.4/manifest.json` 和 `frames/动作名/0001.png` 起的完整序列。
-[清单](../blender/motion/manifest.json)含 43 段、2686 帧，30 fps，768×768 RGBA。
+`blender/local/v0.5/manifest.json` 和 `frames/动作名/0001.png` 起的完整序列。
+[V0.5 清单](../daimao/albums/v0.5.json)含 65 段、7286 帧，30 fps，768×768 RGBA。
 脚本核对动作名、逐段帧数和所有 PNG 的头尾，窗口只抽样播放。要逐帧解码并检查透明通道和构图，另跑
-`bin/daimao check --full --assets blender/local/v0.4`。
+`bin/daimao check --full --assets blender/local/v0.5`。
 
 需要 GTK 3、PyGObject、PyCairo、gi-cairo、支持 XCB 的 Pillow、中文字体、Node.js 22+、
 `xvfb-run`、`xauth`、`xdotool`、`xsetroot`、`dbus-run-session`、libX11 和 libXext。
@@ -21,11 +21,11 @@ printf '%s\n' "$out/gtk.png"
 Xvfb 和私有 D-Bus，使用临时 HOME 和独立运行目录，每个缩放限时 85 秒。若本地已有
 `~/.local/share/daimao/gtk`，临时数据目录会链接该目录以加载 gi-cairo。
 测试只向 Codex 钩子脚本和 DSH 适配器注入合成事件，不启动助手或发送模型请求。
-另两项[虚拟桌面测试](testing.md#选测独立桌宠)才用 `DAIMAO_XVFB=1`，其中 `test_session.py` 可用 `DAIMAO_TEST_ALBUM` 指定素材目录。
+其余[虚拟桌面测试](testing.md#选测独立桌宠)使用 `DAIMAO_XVFB=1`，其中 `test_session.py` 可用 `DAIMAO_TEST_ALBUM` 指定素材目录。
 
 ## 280 px 与高清入口
 
-V0.4 在右键「显示大小」和 `--size` 中新增 280 px。执行 `bin/daimao install desktop` 后，应用菜单「呆猫」的「跟随 Codex（高清大图）」使用完整 PNG 序列，等效于 `bin/daimao run --source codex --size 280`。普通「跟随 Codex」不指定大小。若已有 V0.3 旧菜单项，先用原素材路径执行 `bin/daimao uninstall desktop --assets "/path/to/v0.3"`，再用 V0.4 素材安装。
+执行 `bin/daimao install desktop` 后，应用菜单「呆猫」的「跟随 Codex（高清大图）」使用完整 PNG 序列，等效于 `bin/daimao run --source codex --size 280`。普通「跟随 Codex」不指定大小。V0.4 到 V0.5 可[更新同一受管菜单](versions.md#选择素材)。
 
 `tests/test_cli.py` 检查菜单参数和旧入口卸载；`tests/test_session.py` 检查已运行的窗口切换到 280 逻辑像素后，实际宽度为 `280 × GDK_SCALE`。正式素材检查在 280、384 px 下对照原帧和低分辨率放大样本，拼图和两轮帧率测量覆盖 240、384 px。
 

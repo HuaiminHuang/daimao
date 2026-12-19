@@ -256,7 +256,7 @@ class Panel(Gtk.Window):
         if prefs.mode == "random":
             summary = "待机约 22–42 秒后，随机做一个小动作。"
         elif prefs.mode == "idle":
-            summary = "只呼吸和眨眼，仍可点播或互动。"
+            summary = "空闲时只播待机，仍可点播或互动。"
         else:
             summary = "常驻 · " + SHOWS[prefs.show]
             if prefs.show == "Sleep":

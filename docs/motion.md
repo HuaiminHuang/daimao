@@ -1,6 +1,6 @@
 # 呆猫动作设计 · 踏步、摆爪与停拍
 
-**V0.4 正式母版**沿用 V0.2 确认造型，43 段共 2686 帧，60 Hz 烘焙、30 fps 播放。`Showcase` 按[清单](../blender/motion/manifest.json)重复部分动作，共 51 段、2890 帧（96⅓ 秒）。[母版编辑、重建与导出](../blender/README.md) · [离线逐帧与串播评审](viewer.md)。
+**V0.5** 沿用 V0.2 确认造型，65 段共 7286 帧，60 Hz 烘焙、30 fps 播放。`Showcase` 按[清单](../daimao/albums/v0.5.json)重复部分动作，共 73 段、7490 帧（约 4 分 10 秒）。[新增动作的编排](animation.md) · [母版编辑、重建与导出](../blender/README.md) · [离线逐帧与串播评审](viewer.md)。
 
 | 用途 | 母版动作 |
 |---|---|
@@ -8,8 +8,11 @@
 | 日常 | `Idle` 呼吸、`Listen` 侧耳听、`FoxtailIdle` 举草、`Look` 张望、`Rub` 揉眼、`Peekaboo` 躲猫猫、`Walk` 踏步、`Wave` 挥爪、`Bow` 鞠躬；`SleepIn → Sleep → SleepOut` 入睡、熟睡、醒来 |
 | 转向与互动 | `SideIn → SideRun → SideLook → SideOut` 转身、小跑、回头、跳回正面；`Caught` 偷看被发现、`Pet` 摸头；`DragIn → Drag → DragOut` 提起、拖动、放下 |
 | 小剧场 | `Dance` 摇摆舞、`Foxtail` 摇狗尾巴草、`Flutter` 追蝴蝶、`Shades` 推墨镜、`Gong` 敲锣、`Drum` 打鼓、`Ten` 举十分牌、`Clear` 击掌结算、`Photo` 赶上合照 |
+| 新增日常与表演 | `Wash`、`CupEar`、`Hesitate`、`Hush`、`ReachHop`、`Trail`、`Shuffle`、`Encore`、`Boxer`、`Dizzy` |
+| 新增道具与场景 | `Toss`、`Fumble`、`Row`、`Duckling`、`Harvest`、`Bloom`、`FanStrike`、`Parasol` |
+| 新增近景 | `Nibble`、`Potion`、`Horn`、`DozePeek` |
 
-**摇草镜头**：长版 `Foxtail` 150 帧（5 秒），短版 `FoxtailIdle` 56 帧（约 1.87 秒）。在 `Portrait` 相机视图看正交转透视、降到脚下仰拍、对焦脸部和回正。草穗伸向镜头后靠透视放大。对照单段和 `Showcase`，检查草尖不扫脸、台沿不跳、脚线稳定，下一段恢复正交与常规照明。见[相机检查](../blender/README.md#已完成的验证)。
+**狗尾巴草有三段**。`Foxtail` 摇草 300 帧（10 秒），`FoxtailIdle` 举草 144 帧（4.8 秒）。在 `Portrait` 相机视图看正交转透视、降到脚下仰拍、对焦脸部和回正。草穗伸向镜头后靠透视放大。对照单段和 `Showcase`，检查草尖不扫脸、台沿不跳、脚线稳定，下一段恢复正交与常规照明。另有 `Nibble` 咬草 240 帧（8 秒）：两次轻咬，第三次闭眼向后拉，松开后看穗尖，再打喷嚏。咬合要检查穗尖贴嘴和球爪握点。见[相机与接触检查](../blender/README.md#v05-重建与检查)。
 
 双耳分别控制耳身与耳尖。看 `SideLook` 时检查左右耳随转头先后摆动，看 `Error` 时检查耳尖下折与回弹，耳根应贴住头套。下文保留[第三稿分镜](reactions.md)和宿主切换目标，MV 时码只用于定位参考姿态。整理纸张、吃仙贝和擦嘴仍是提案。
 
@@ -23,7 +26,7 @@
 
 ## 2. 一条完整的任务表演
 
-下表是历史分镜与设计目标。格号从 **1** 开始，按每张 4×3 源图从左至右、从上至下计数。[采样调查](research/scale.md)从 0 开始。格号用于定位姿势，V0.4 的实际切点见下节。
+下表是历史分镜与设计目标。格号从 **1** 开始，按每张 4×3 源图从左至右、从上至下计数。[采样调查](research/scale.md)从 0 开始。格号用于定位姿势，实际切点见下节。
 
 | 行为 | 源图定位 | 动作节拍与切点 | 避免 |
 |---|---|---|---|
@@ -65,11 +68,11 @@ GTK 与 DSH 窗口内图集共用[逐帧切换规则](../daimao/motion.py)。持
 | 「我没偷吃」 | `snack` 拿起仙贝 → 嘴边停住 → 放手，接 `groom` 擦嘴 | 食物完全离开嘴边再把爪子举向脸，避免变出第二件道具。 |
 | 「就眯一会」 | 哈欠 → 趴下 → 睡眠呼吸 → 叫醒 → 伸展 | 趴下最后一格与睡眠第一格的头高一致；醒来禁止直接跳至站姿。 |
 
-GTK 空闲 22–42 秒后等到自然呼吸切点，从 `Listen`、`Rub`、`Caught`、`Wave`、`FoxtailIdle` 中挑选，避开最近两次。长版摇草、摇摆舞和追蝴蝶可手动点播。任务或拖动会取消睡眠意图；拖动循环在半圈或整圈接 `DragOut`，放下后按最新状态恢复。
+GTK 在随机模式下空闲 22–42 秒后等到自然呼吸切点，从 `Listen`、`Rub`、`Caught`、`Wave`、`FoxtailIdle`、`Wash`、`CupEar`、`Hesitate`、`Hush` 中挑选，避开最近两次。长版摇草、摇摆舞和追蝴蝶可[点播或设为常驻](preferences.md)。任务或拖动会唤醒呆猫；拖动循环在半圈或整圈接 `DragOut`，放下后按最新状态恢复。
 
 ## 4. 借鉴 dsh-pet 的边界
 
-- [DSH 窗口内图集](dsh-ui.md)：18 段共 832 格，保留 30 fps 的起步、两种收势和短版摇草。安装时生成逐帧切换表。
+- [DSH 窗口内图集](dsh-ui.md)：18 段，V0.5 共 920 格，V0.4 共 832 格，保留 30 fps 的起步、两种收势和短版摇草。安装时生成逐帧切换表。
 - [Codex 终端九行图集](../blender/motion/codex_sheet.py)：`running` 取 `Working` 第 6、10、17、22、26、1 帧，末格落稳；左右跑取 `SideRun`，右跑镜像。`review` 取 `Thinking`，`waiting` 取 `Waiting`，`failed` 在 `Error` 低头与抬眼之间往返。停留时长与换行由宿主决定。
 - [桌面版 Mini](codex-desktop.md)：V3 图集有 17 行。任务和待机各用四格，另有 16 个视线方向和八方向跑步。终端与 Mini 图集都保留相机画幅，缩小前仅柔化轮廓。
 - [dsh-pet](../blender/motion/dsh_pack.py)：`workStatus` 六槽依次为 `Thinking`、`Working`、`Thinking`（查看工具返回）、`Waiting`、`Done`、`Error`。工作视频内串接两圈 `Working` 和一圈 `Groove`，宿主没有独立起拍、收拍槽。实时打断需另测。
