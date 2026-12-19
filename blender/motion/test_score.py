@@ -21,12 +21,14 @@ class ScoreTest(unittest.TestCase):
 
     def test_continuous_30hz_export_matches_the_review_order(self):
         data = self.score.manifest()
-        self.assertEqual(data, json.loads(Path(__file__).with_name("manifest.json").read_text()))
+        album = Path(__file__).resolve().parents[2] / "daimao/albums/v0.5.json"
+        self.assertEqual(data, json.loads(album.read_text()))
         self.assertEqual(data["fps"], 30)
         self.assertEqual(set(data["sequence"]), self.clips.keys())
         self.assertEqual([c["name"] for c in data["clips"]], list(dict.fromkeys(data["sequence"])))
-        self.assertEqual(sum(c["frames"] for c in data["clips"]), 2686)
-        self.assertEqual(len(data["clips"]), 43)
+        self.assertEqual(data["version"], "0.5")
+        self.assertGreaterEqual(sum(c["frames"] for c in data["clips"]), 6500)
+        self.assertGreaterEqual(len(data["clips"]), 65)
         self.assertNotIn("Twirl", data["sequence"])
         for name in self.clips:
             rows = self.rows(name)
@@ -55,6 +57,23 @@ class ScoreTest(unittest.TestCase):
                 if i and pose.get("yaw") != samples[i - 1].get("yaw"):
                     self.assertGreater(pose["jump"], 0, (name, i, pose))
                     self.assertGreater(samples[i - 1]["jump"], 0, (name, i))
+
+    def test_codex_long_idle_exposures_read_as_two_open_eyed_glances(self):
+        from codex_sheet import MINI_ROWS, ROWS
+
+        idle = self.clips["Idle"][2]
+        for samples in (ROWS[0][-1], MINI_ROWS[0][1]):
+            holds = [idle(n - 1) for n in samples]
+            self.assertTrue(all(p["blink"] < .02 for p in holds))
+            self.assertLess(min(p.get("lookX", 0) for p in holds), -.3)
+            self.assertGreater(max(p.get("lookX", 0) for p in holds), .3)
+            self.assertGreater(max(abs(p["tilt"]) for p in holds), 2)
+            self.assertLess(max(abs(p["turn"]) for p in holds), 6)
+        for tick in range(301):
+            f = tick / 2
+            if min(abs(f - splice) for splice in (0, 71.25, 150)) <= 8:
+                p = idle(f)
+                self.assertTrue(all(abs(p[k]) < .001 for k in ("lookX", "lookY", "turn", "tilt")))
 
     def test_brisk_work_has_four_distinct_impulses_and_phase_matched_exits(self):
         groove = self.rows("Groove")
@@ -90,7 +109,7 @@ class ScoreTest(unittest.TestCase):
             self.assertLess(p["pawYR"], -1.0)
 
     def test_foxtail_is_offered_facing_forward_with_a_delayed_tip(self):
-        for name, frames in (("Foxtail", 150), ("FoxtailIdle", 56)):
+        for name, frames in (("Foxtail", 300), ("FoxtailIdle", 144)):
             self.assertIn(name, self.clips)
             self.assertEqual(self.clips[name][0], frames)
             poses = self.rows(name)
@@ -103,7 +122,7 @@ class ScoreTest(unittest.TestCase):
         self.assertLess(min(p["sweep"] for p in full), -22)
         self.assertGreater(max(p["pitch"] for p in full), 100)
         strokes = [i for i, p in enumerate(full[1:], 1) if p["sweep"] < -17 <= full[i-1]["sweep"]]
-        self.assertGreaterEqual(len(strokes), 2)
+        self.assertGreaterEqual(len(strokes), 4)
         self.assertTrue(all(full[i]["tipBend"] > 6 for i in strokes))
 
     def test_camera_descends_before_the_close_pass_and_gaze_returns_to_viewer(self):
@@ -127,8 +146,8 @@ class ScoreTest(unittest.TestCase):
         # The tuft is still high on screen right on both approaches. Looking
         # to the opposite cheek here anticipates the sweep by almost 1/3 s.
         for name, right, contact in (
-            ("Foxtail", (16, 30, 34, 73, 84, 93, 95, 122), (43, 47, 52, 104, 108)),
-            ("FoxtailIdle", (16, 24, 28, 42), (33, 35)),
+            ("Foxtail", (23, 48, 53, 123, 138, 150, 198, 258), (69, 75, 82, 167, 172, 228)),
+            ("FoxtailIdle", (26, 47, 56, 99), (69, 76)),
         ):
             sample = self.clips[name][2]
             for f in right:
@@ -138,21 +157,21 @@ class ScoreTest(unittest.TestCase):
                 self.assertLess(abs(p["lookX"]), .16, (name, f))
                 self.assertLess(p["lookY"], -.21, (name, f))
                 self.assertLess(p["blink"], .05, (name, f))
-        self.assertLess(self.clips["Foxtail"][2](61)["lookX"], -.3)
+        self.assertLess(self.clips["Foxtail"][2](98)["lookX"], -.3)
         for name in ("Foxtail", "FoxtailIdle"):
             rows = self.rows(name)
             for k in ("lookX", "lookY"):
                 self.assertLess(max(abs(a[k]-b[k]) for a, b in zip(rows, rows[1:])), .15)
 
     def test_foxtail_reacts_to_the_find_then_winks_during_the_return(self):
-        for name, present, smile in (("Foxtail", 46, 61), ("FoxtailIdle", 25, 35)):
+        for name, present, smile in (("Foxtail", 74, 98), ("FoxtailIdle", 50, 76)):
             sample = self.clips[name][2]
             # Let the first surprised expression settle back into the curved
             # mouth before the viewer gets a smile on the forward stroke.
-            self.assertGreater(sample(18)["mouth"], .35, name)
+            self.assertGreater(sample(26)["mouth"], .35, name)
             self.assertLess(sample(present)["mouth"], .1, name)
             self.assertGreater(sample(smile)["mouth"], .35, name)
-            self.assertGreater(sample(smile)["mood"], sample(18)["mood"] + .25)
+            self.assertGreater(sample(smile)["mood"], sample(26)["mood"] + .25)
             rows = self.rows(name)
             for k in ("mouth", "mood"):
                 self.assertLess(max(abs(a[k]-b[k]) for a, b in zip(rows, rows[1:])), .15)
@@ -163,7 +182,7 @@ class ScoreTest(unittest.TestCase):
 
     def test_lens_reaches_the_underside_before_the_head_tips_forward(self):
         sample = self.clips["Foxtail"][2]
-        lift, meet = sample(27), sample(46)
+        lift, meet = sample(44), sample(74)
         self.assertGreater(lift["dolly"], .98)
         self.assertGreater(meet["nod"] - lift["nod"], 15)
         self.assertLess(lift["pitch"], 30)

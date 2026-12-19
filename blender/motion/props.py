@@ -1,11 +1,13 @@
 """Small stage props with bone ownership and explicit inactive states."""
 
 from math import cos, pi, radians, sin, tau
+from types import SimpleNamespace
 
 import bmesh
 import bpy
 import grass
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
+from repertoire import STAGE_ACTS
 
 RIGHT = Vector((cos(radians(28)), sin(radians(28)), 0.0))
 FRONT = Vector((RIGHT.y, -RIGHT.x, 0.0))
@@ -28,6 +30,7 @@ DEFS = {
     "Wing.R": ("Butterfly", (0, 0, 0)),
     "Ledge": ("Root", (0, .025, 0)),
     **grass.JOINTS,
+    **{k: value for act in STAGE_ACTS for k, value in act.JOINTS.items()},
 }
 
 # Each tier is specified by inset, corner radius, bottom, depth and bevel.
@@ -47,6 +50,11 @@ def ledge_scale(dolly):
 
 def stage(x, d, z):
     return RIGHT * x + FRONT * d + UP * z + Vector((0, -0.17, 0))
+
+
+def coordinates(point):
+    delta = point - stage(0, 0, 0)
+    return tuple(delta.dot(axis) for axis in (RIGHT, FRONT, UP))
 
 
 def style(name, rgb, rough=0.47, metal=0.0, glow=0.0):
@@ -133,6 +141,21 @@ def install(rig, attach, control):
     def disc(name, parent, loc, r, h, mat):
         return spin(name, parent, loc, [(r, -h / 2), (r, h / 2)], mat, PLATE, min(0.012, h * 0.23), 64)
 
+    def ellipsoid(name, parent, loc, radii, mat):
+        n, rings = 32, 16
+        x, y, z = radii
+        verts = [(x * sin(a) * cos(b), y * sin(a) * sin(b), z * cos(a))
+                 for a in (pi * i/rings for i in range(1, rings))
+                 for b in (tau * j/n for j in range(n))]
+        faces = loops(n, rings - 1, False)
+        for pole, offset in ((z, 0), (-z, len(verts) - n)):
+            faces.extend((offset + i, offset + (i+1) % n, len(verts)) for i in range(n))
+            verts.append((0, 0, pole))
+        obj = mesh(name, parent, loc, verts, faces, mat)
+        for poly in obj.data.polygons:
+            poly.use_smooth = True
+        return obj
+
     def bar(name, parent, start, end, r, mat):
         a, b = Vector(start), Vector(end)
         return spin(
@@ -177,6 +200,10 @@ def install(rig, attach, control):
         ]
 
     grass.install(rig, mesh, loops, style)
+    tools = SimpleNamespace(style=style, mesh=mesh, loops=loops, spin=spin, disc=disc,
+                            bar=bar, shape=shape, star=star, ellipsoid=ellipsoid)
+    for act in STAGE_ACTS:
+        act.install(tools)
 
     # Horizontal parallel edges give the low shot a visible vanishing point,
     # even on a transparent desktop. The top stays at the contact plane.
@@ -476,6 +503,8 @@ def aim_paw(p, side, sign, v, hood):
         else:
             reach = v("extend")
             p = mix(stage(-.54 - .028 * reach, -.456 + .047 * reach, 1.088 + .052 * reach), v("offer"))
+    if weight := v("stage" + side):
+        p = mix(stage(*(v("stage" + axis + side) for axis in "XDZ")), weight)
     return p
 
 
@@ -547,7 +576,20 @@ def pose(out, v, rig, paws):
         angle = -65 - 49 * v("strike") if gong else -sign * (-6 + 137 * v("hit" + side))
         size = v("gong") if gong else v("drum")
         absolute("Beater." + side, size, grip(side), ry(angle), paws[side])
-        # An inactive accessory retains one stable pose between performances.
+
+    def place(name, size, point, rot=(0, 0, 0)):
+        if size < .01:
+            control(name, 0)
+            return
+        parent = DEFS[name][0]
+        basis = bones["Root"].matrix_local if parent == "Root" else paws[parent[-1]]
+        orient = FACE @ Euler(tuple(map(radians, rot))).to_matrix()
+        absolute(name, size, stage(*point), orient, basis)
+
+    context = SimpleNamespace(v=v, place=place, grip=lambda side: coordinates(grip(side)))
+    for act in STAGE_ACTS:
+        act.pose(context)
+    # An inactive accessory retains one stable pose between performances.
     for name in DEFS:
         if out[name, "Park"][0]:
             out[name, "location"] = (0, 0, 0)

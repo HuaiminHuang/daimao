@@ -28,9 +28,10 @@ def arc(t, points):
     u = (t - a[0]) / dt
     v = 1 - u
     return tuple(
+        a[j] if a[j] == b[j] else
         (1 + 2 * u) * v**2 * a[j] + (1 + 2 * v) * u**2 * b[j]
         + u * v * dt * (v * tangent(i, j) - u * tangent(i + 1, j))
-        for j in range(1, 4)
+        for j in range(1, len(a))
     )
 
 
@@ -211,7 +212,7 @@ PRESENT = (
 )
 CHASE = (
     (0, 29, 26, 0), (13, 20, 14, .08), (21, 6, 13, .12), (28, 1, 17, .13),
-    (32, -2, 58, .25), (38, -7.8, 119, .59), (46, -34, 139, .99), (54, -18, 140, .83),
+    (32, -2, 58, .25), (38, -7.8, 119, .59), (46, -34, 139, .99), (54, -10, 140, .83),
     (61, -33, 141, 1), (68, -11, 133, .78), (77, 1, 82, .31),
     (83, 1, 27, .07), (89, -2, 80, .30), (97, -11, 128, .91),
     (105, -30, 141, 1), (113, -8, 133, .91), (122, 0, 69, .52),
@@ -253,7 +254,7 @@ GAZE_SHORT = (
 )
 
 
-def foxtail(f, short=False):
+def _stroke(f, short):
     cues = PRESENT if short else CHASE
     end = cues[-1][0]
     stand = pulse(f, 0, 17, end - 16, end)
@@ -305,6 +306,7 @@ def foxtail(f, short=False):
         roll += 4.9 * cross + 1.22 * pulse(f, 36, 42, 51, 59)
         roll += .9 * pulse(f, 44, 51, 55, 61) + .97 * pulse(f, 104, 109, 111, 115)
         tip += 6 * (pulse(f, 34, 40, 42, 46) + pulse(f, 94, 99, 102, 105))
+        tip += 21 * pulse(f, 52, 56, 58, 62)
         flex -= 16 * cross
         drop = 25 * close - 13.5 * cross
         look_y = .93 * look_y + .18 * meet + .145 * close
@@ -335,6 +337,55 @@ def foxtail(f, short=False):
         earL=-5 * check + 9 * nod + 4 * settle, earR=6 * check - 4 * curious + 6 * settle,
         foldL=.18 * nod, foldR=.22 * curious, tie=7 * nod - 5 * stand, flick=-8 * check + 7 * follow,
     )
+
+
+# The sweep is defined in wrist space: each stamp addresses a position on
+# that curve. On the long take, draw back for a feint before the last offer.
+# Eyelids and the small ear accents follow the performance clock.
+SHOW = ((0, 0), (5, 5), (22, 14), (39, 20), (53, 26), (69, 33), (80, 36),
+        (99, 42), (116, 47), (130, 50), (144, 56))
+TEASE = ((0, 0), (5, 5), (23, 17), (44, 27), (69, 43), (80, 50), (101, 63),
+         (123, 75), (138, 83), (156, 98), (172, 108), (198, 87), (221, 101),
+         (241, 113), (257, 125), (277, 134), (300, 150))
+MARKS = {
+    "FoxtailIdle": ((26, "发现草穗"), (47, "腕部翻转"), (69, "递到眼前"), (99, "收回端详")),
+    "Foxtail": ((23, "眼神追穗"), (44, "露出下巴"), (74, "第一次递近"), (98, "扫过视线"),
+                (138, "再挑起"), (172, "假意送出"), (198, "突然抽回"), (228, "再给一次"),
+                (246, "眨眼告别")),
+}
+
+
+def foxtail(f, short=False):
+    stamp, = arc(f, SHOW if short else TEASE)
+    p = _stroke(stamp, short)
+    p["blink"] = pulse(f, 2, 5, 6, 10)
+    if short:
+        encore = pulse(f, 91, 106, 114, 133)
+        p["blink"] += pulse(f, 98, 101, 102, 107)
+        p["earR"] -= 7 * encore
+        p["foldL"] += .14 * encore
+        p["tilt"] += 4 * encore
+        p["mouth"] += .27 * pulse(f, 105, 112, 115, 124)
+    else:
+        p["blink"] += pulse(f, 122, 125, 126, 131) + pulse(f, 189, 192, 193, 197)
+        bluff = pulse(f, 162, 178, 192, 208)
+        # At the reversal blend the authored bend with the delay measured
+        # on the performance clock. Roll the wrist down first, then out,
+        # so the trailing bristles pass under the chin and around the cheek.
+        back = .4 * pulse(f, 166, 173, 197, 204)
+        for key, delay, gain in (("bend", 3.5, .98), ("tipBend", 5.5, 1.24)):
+            earlier, = arc(f - delay, TEASE)
+            p[key] += gain * back * (arc(earlier, CHASE)[0] - arc(stamp - delay, CHASE)[0])
+        p["pitch"] += 3.9 * pulse(f, 177, 184, 187, 193)
+        p["sweep"] += 2.3 * pulse(f, 179, 187, 189, 196)
+        p["earL"] += 9 * bluff
+        p["earR"] -= 6 * bluff
+        p["foldL"] += .28 * bluff
+        p["mouth"] += .38 * pulse(f, 155, 163, 171, 182)
+        p["winkR"] = pulse(f, 240, 244, 248, 253)
+        p["tilt"] += 3.5 * bluff
+        p["flick"] += 8 * pulse(f, 163, 184, 192, 207)
+    return p
 
 
 FLIGHT = (
@@ -387,7 +438,7 @@ CLIPS = {
     "Rub": (66, "once", rub),
     "Peekaboo": (78, "once", peekaboo),
     "Dance": (120, "once", dance),
-    "FoxtailIdle": (56, "once", lambda f: foxtail(f, True)),
-    "Foxtail": (150, "once", foxtail),
+    "FoxtailIdle": (144, "once", lambda f: foxtail(f, True)),
+    "Foxtail": (300, "once", foxtail),
     "Flutter": (150, "once", flutter),
 }

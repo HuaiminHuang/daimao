@@ -99,13 +99,12 @@ else:
             assert eye_size.z / eye_size.x > 0.64, (name, f, "squashed pupil", side, eye_size)
     play("Done", 31)
     assert local("Ring.R").y > -0.88 and local("Blink.L tip 1").y < -0.92, "close through landing"
-    # The mouth opens twice in both cuts; the one-eye smile is reserved for
-    # the return in the long take. Check the actual jaw and eyelid movement.
-    for name, f in (("Foxtail", 19), ("Foxtail", 62), ("FoxtailIdle", 19), ("FoxtailIdle", 36)):
+    # Check the discovery and the first smile, plus the final one-eye smile.
+    for name, f in (("Foxtail", 27), ("Foxtail", 99), ("FoxtailIdle", 27), ("FoxtailIdle", 77)):
         play(name, f)
         assert local("Tongue").y < -.94 and scene.objects["Mouth"].dimensions.x > .08, (name, f)
         assert all(local("Ring." + side).y < -.91 for side in "LR"), (name, f)
-    play("Foxtail", 118)
+    play("Foxtail", 247)
     assert local("Ring.R").y > -.88 and local("Blink.R tip 1").y < -.92
     assert local("Ring.L").y < -.91 and local("Blink.L tip 1").y > -.9
     # A moving lid should hide the top first. Scaling the entire eye would

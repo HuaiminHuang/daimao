@@ -83,11 +83,11 @@ assert not camera.data.dof.use_dof
 home_light = scene.objects["Bounce"].data.energy
 feet = [scene.objects["Foot." + side] for side in "LR"]
 planted = np.array([obj.matrix_world for obj in feet])
-for name, t in (("Foxtail", 46), ("FoxtailIdle", 33)):
+for name, t in (("Foxtail", 74), ("FoxtailIdle", 69)):
     play(name, t)
     gap = clearance(project("Face"), project("Awns"))
     assert gap > 5, (name, t, "plume over face", gap)
-play("Foxtail", 50)
+play("Foxtail", 77)
 assert camera.data.type == "PERSP" and camera.location.z < -.65, "Camera must pass below the feet"
 assert camera.rotation_euler.x > pi/2 + .61
 assert camera.data.dof.use_dof and camera.data.dof.focus_object == scene.objects["Face"], "Focus on the eyes"
@@ -158,10 +158,10 @@ for name, left, right in (("Foxtail", 12, 756), ("FoxtailIdle", 92, 676)):
     assert np.linalg.norm(np.diff(stroke, axis=0), axis=1).max() < 46, (name, "grass pop")
     if name == "Foxtail":
         assert 840 < max(horizon) < 947, (name, "vanishing points", max(horizon))
-        assert chin[54] > chin[92] + 15, ("show underside before lowering head", chin[54], chin[92])
+        assert chin[88] > chin[148] + 15, ("show underside before lowering head", chin[88], chin[148])
         sizes = np.array(brush)
         large = sizes[:, 1].max()
-        offered = np.median(sizes[(sizes[:, 0] > 14) & (sizes[:, 0] < 24), 1])
+        offered = np.median(sizes[(sizes[:, 0] > 22) & (sizes[:, 0] < 36), 1])
         assert large > 1.72 * offered and large > 355, (name, "little perspective", offered, large)
         assert np.ptp(stroke, axis=0)[0] > 295, "sweep across the portrait"
     marker = next(m for m in scene.timeline_markers if m.name == name)
@@ -177,7 +177,7 @@ for name, left, right in (("Foxtail", 12, 756), ("FoxtailIdle", 92, 676)):
         max_tip_step=np.linalg.norm(np.diff(stroke, axis=0), axis=1).max(),
         max_eye_step=np.linalg.norm(np.diff(pupil, axis=0), axis=2).max(),
         max_chin=max(chin),
-        offered_brush=np.median([r[1] for r in brush if 14 < r[0] < 24]),
+        offered_brush=np.median([r[1] for r in brush if 22 < r[0] < 36]),
     )
     print(name, json.dumps(report[name], default=float))
 play("Working", 7.5)

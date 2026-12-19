@@ -6,6 +6,7 @@ import encore
 import interact
 import locomotion
 import performances
+import repertoire
 import rest
 import result
 import side
@@ -14,10 +15,13 @@ import task
 FPS = 30
 SUBSTEPS = 2
 ORDER = (
-    "Idle Listen FoxtailIdle Look Rub Peekaboo ThinkingIn Thinking ThinkingOut WorkIn Working Working Groove WorkOut "
+    "Idle Listen CupEar FoxtailIdle Look Hesitate Rub Wash Peekaboo Hush "
+    "ThinkingIn Thinking ThinkingOut WorkIn Working Working Groove WorkOut "
     "WaitingIn Waiting WaitingOut WorkLand WorkIn Working Groove Working WorkOut Done "
-    "SideIn SideRun SideRun SideLook SideOut Shades Walk Walk Wave Caught Pet "
-    "DragIn Drag DragOut Error Dance Foxtail Gong Drum Ten Clear Photo Flutter SleepIn Sleep SleepOut Bow"
+    "Trail SideIn SideRun SideRun SideLook SideOut Shades Walk Walk Wave Caught Pet "
+    "Row Duckling Harvest Bloom Flutter Foxtail Nibble "
+    "Toss Fumble ReachHop DragIn Drag DragOut Error Dizzy Potion Boxer FanStrike Parasol "
+    "Gong Drum Horn Shuffle Dance Encore Ten Clear Photo DozePeek SleepIn Sleep SleepOut Bow"
 ).split()
 
 
@@ -35,6 +39,8 @@ for module in (rest, locomotion, task, result, interact, side, encore):
 CLIPS["Groove"] = (32, "loop", locomotion.groove)
 CLIPS["WorkLand"] = (8, "once", lambda f: side.bridge(f, False, 16))
 CLIPS.update(performances.CLIPS)
+CLIPS.update(repertoire.CLIPS)
+MARKS = {**performances.MARKS, **repertoire.MARKS}
 
 
 def manifest():
@@ -43,7 +49,7 @@ def manifest():
     for name in dict.fromkeys(ORDER):
         frames, kind, _ = CLIPS[name]
         clips.append(dict(name=name, kind=kind, frames=frames, file=f"webm/{name}.webm"))
-    return dict(fps=FPS, clips=clips, sequence=ORDER)
+    return dict(version="0.5", fps=FPS, clips=clips, sequence=ORDER)
 
 
 if __name__ == "__main__":

@@ -132,7 +132,9 @@ for item in spec["clips"]:
         assert span[:, 0].min() > 0.66 and span[:, 1].min() > 1.08, span
     assert speed.max() < 0.24 and accel.max() < 0.085, (name, "abrupt paw movement", results[name])
     assert delta.max() > 0.001 and minZ > -0.002, (name, minZ)
-    if not name.startswith("Drag") and name not in ("Done", "SideIn", "SideOut", "Clear"):
+    if name in ("ReachHop", "Shuffle", "Encore"):
+        assert 1 <= stuck <= 42 and .05 < maxZ < .18, (name, stuck, maxZ)
+    elif not name.startswith("Drag") and name not in ("Done", "SideIn", "SideOut", "Clear"):
         assert not stuck, (name, stuck)
     print(name, results[name], flush=True)
 assert np.allclose(prev, first, atol=0.0001)

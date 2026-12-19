@@ -1,4 +1,4 @@
-"""Daimao V0.3 • standing performances, in frames at 24 fps."""
+"""Standing performances on the original 24 fps cue grid."""
 
 
 def ease(f, start, end):
@@ -21,18 +21,27 @@ def idle(f):
     lift = pulse(f, 1, 25, 58) + 0.83 * pulse(f, 58, 85, 120)
     blink = pulse(f, 37, 39, 43, 1)
     twitch = pulse(f, 73, 76, 82) - 0.3 * pulse(f, 82, 85, 92)
+    # Two small glances also read in the four long holds of Mini. The
+    # pupils lead the head, and both settle before either breath splice.
+    notice = pulse(f, 9, 16, 37, hold=11)
+    check = pulse(f, 65, 72, 96, hold=10)
+    left = pulse(f, 13, 25, 49, hold=5)
+    right = pulse(f, 68, 81, 106, hold=5)
     return dict(
         breath=0.72 * air,
         rise=0.018 * lift,
         squash=-0.09 * air,
-        nod=-1.1 * lift + 0.7 * pulse(f, 37, 41, 48),
+        nod=-1.1 * lift + 0.7 * pulse(f, 37, 41, 48) - 1.25 * left + 1.3 * right,
+        lookX=-.46 * notice + .54 * check, lookY=.21 * notice - .16 * check,
+        tilt=-2.7 * left + 3.6 * right, turn=-3.5 * left + 4.1 * right,
+        mood=.26 * left + .19 * right,
         sway=0.006 * (pulse(f, 0, 28, 62) - pulse(f, 62, 89, 120)),
         upL=0.9 * air,
         upR=0.65 * lift,
         blink=blink,
         earL=4.6 * twitch - 0.65 * lift,
         foldL=0.07 * twitch,
-        earR=-0.8 * lift + 1.8 * pulse(f, 78, 83, 94),
+        earR=-0.8 * lift + 1.8 * pulse(f, 78, 83, 94) - 3.1 * notice,
         tie=0.9 * pulse(f, 5, 29, 60) + 0.7 * pulse(f, 62, 89, 120),
     )
 

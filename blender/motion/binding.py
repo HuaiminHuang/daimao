@@ -3,6 +3,7 @@
 from math import radians
 
 import bpy
+import closeups
 import portrait
 import props
 from mathutils import Euler, Matrix, Vector
@@ -94,7 +95,25 @@ def eyelids(side, joint):
         s.objects[f"Blink.{side} tip {i}"].location.z = 2.022
 
 
+def fleece():
+    """Keep the original midtone, widening only the variation between fibres."""
+    hood = s.objects["Hood"].active_material
+    for mat, amount in ((hood, .236), (bpy.data.materials["Pile • Indigo"], .294)):
+        nodes = mat.node_tree.nodes
+        ramp = next(n for n in nodes if n.type == "VALTORGB").color_ramp
+        low, high = ramp.elements
+        mean = tuple((a + b)*.5 for a, b in zip(low.color[:3], high.color[:3]))
+        for stop, factor in ((low, 1-amount), (high, 1+amount)):
+            stop.color = (*[factor*c for c in mean], 1)
+    nodes = hood.node_tree.nodes
+    bump = next(n for n in nodes if n.type == "BUMP")
+    bump.inputs["Strength"].default_value = .196
+    bump.inputs["Distance"].default_value = .0036
+    next(n for n in nodes if n.type == "TEX_NOISE").inputs["Scale"].default_value = 99
+
+
 def install():
+    fleece()
     # Only the in-memory copy of V0.2 is edited. Remove child curves first:
     # a hidden sleeve would still leave strands growing out of the jacket.
     for side, _ in sides:
@@ -265,12 +284,22 @@ def solve_paws(out, values):
         return mat @ bones[name].matrix_local.inverted()
 
     body = joint("Body", bones["Root"].matrix_local)
-    head = transform("Head", joint("Head", body))
+    skull = joint("Head", body)
+    head = transform("Head", skull)
     hood = head @ Matrix.Translation(s.objects["Hood"].location)
     face = head @ Matrix.Translation(s.objects["Face"].location)
     jacket = transform("Body", body)
+    if any(values.get(k) for k in ("nibble", "trumpet", "flask")):
+        jaw = transform("Jaw", joint("Jaw", joint("Muzzle", skull)))
+        lip = jaw @ s.objects["Mouth"].location
+        def direction(axis):
+            world = (head.to_3x3() @ Vector(axis)).normalized()
+            return props.coordinates(props.stage(0, 0, 0) + world)
 
-    def clear(p, ob, mat, r):
+        values = values.copy()
+        closeups.aim(values, props.coordinates(lip), direction((0, -.979, -.20)), direction((0, 0, 1)))
+
+    def clear(p, ob, mat, r, margin=.026):
         v = mat.inverted() @ p
         q, n, _, _ = surfaces[ob].find_nearest(v)
         gap = p - mat @ q
@@ -281,7 +310,6 @@ def solve_paws(out, values):
         ).normalized()
         need = r - gap.dot(normal)
         # Round the contact curve over a short band, preserving actual contact.
-        margin = 0.026
         if need <= -margin:
             return p
         if need < margin:
@@ -327,11 +355,16 @@ def solve_paws(out, values):
         p = props.aim_paw(p, side, sign, v, hood)
         w.translation = p
 
+    # When the chin settles, fade out the extra clearance around the face
+    # and cowl. Their normals point down and would push the paws through the floor.
+    prone = v("prone")
+    face_gap = RADIUS + .005 * (1 - prone)
+    face_band = .026 - .024 * prone
     for _ in range(4):
         for w in wrists.values():
             p = clear(w.translation, "Jacket", jacket, RADIUS - 0.006)
-            p = clear(p, "Hood", hood, RADIUS - 0.006)
-            w.translation = clear(p, "Face", face, RADIUS + 0.005)
+            p = clear(p, "Hood", hood, RADIUS - 0.006, face_band)
+            w.translation = clear(p, "Face", face, face_gap, face_band)
         delta = wrists["L"].translation - wrists["R"].translation
         if delta.length < 2 * RADIUS:
             shift = delta.normalized() * (RADIUS - delta.length / 2)
@@ -365,7 +398,7 @@ def pose(values):
         return values.get(k, 0.0)
 
     write("Root", (0, val("jump"), 0), (0, radians(val("yaw")), 0))
-    portrait.pose(out, val("dolly"))
+    portrait.pose(out, val)
     body = rotation(23 + val("lean"), val("bank"), val("twist"))
     width = 1 + 0.022 * val("squash") + 0.011 * val("breath")
     write(

@@ -1,24 +1,25 @@
 # 呆猫 · Blender 工作区
 
-**V0.2 为确认造型，V0.4 为正式动作母版。** 备好本地环境和工程后，在仓库根目录运行 `./blender/studio` 默认打开 `blender/local/v0.4/Daimao-v0.4.blend`。只看动作可用[离线评审页](../docs/viewer.md)。
+**V0.2 为确认造型，V0.5 为当前动作库。** 备好本地环境和工程后，在仓库根目录运行 `./blender/studio` 默认打开 `blender/local/v0.5/Daimao-v0.5.blend`。只看动作可用[离线评审页](../docs/viewer.md)。新增表演详见[动作模块](../docs/animation.md)。
 
 公开仓库提供[动作源码与清单](motion/)，不分发母版、角色素材、参考图、角色造型生成器或存档。重建需要自备有权使用的 V0.2 母版及匹配的工具环境。软件许可不授予角色及衍生素材的分发权，详见[授权边界](../docs/research/asset-reuse.md)。
 
 ## 查看母版
 
-V0.4 正式工程 SHA-256：`eba2e067d3493e3c208ff1e6078872e3bdacb0303d52348ec6ee784b5abde89f`。修改前另存工作副本，保留快照并单独备份本地文件。
+修改前另存工作副本，保留快照并单独备份本地文件。V0.4 历史工程 SHA-256：`eba2e067d3493e3c208ff1e6078872e3bdacb0303d52348ec6ee784b5abde89f`。
 
-工程含 186 个对象、40 根骨骼、48 个 Action（4 个静态姿势、[43 段动作](../docs/motion.md)和 `Showcase`）。单段合计 2686 帧，按 60 Hz 烘焙半帧关键帧，30 fps 播放和导出。`Showcase` 按[清单](motion/manifest.json)的 `sequence` 重复部分动作，共 51 段、2890 帧（96⅓ 秒），可按时间线标记定位。
+V0.5 工程有 92 根骨骼和 94 个 Action：4 个造型姿势、[65 段动作](../docs/motion.md)、24 个 `Pose • 动作名` 单帧姿势和 `Showcase`。单段合计 7286 帧，按 60 Hz 烘焙半帧关键帧，30 fps 播放和导出。`Showcase` 按[清单](../daimao/albums/v0.5.json)的 `sequence` 重复部分动作，共 73 段、7490 帧（约 4 分 10 秒），可按时间线标记定位。
 
 - 选中骨架 `Daimao`，在动作编辑器切换 Action，在曲线编辑器调整关键帧。眼神、口型、围巾、道具和四肢都可单独调整。单段播放范围设为 `1…frames`；第 `frames + 1` 帧是衔接姿势，不导出。`Showcase` 有独立曲线，手改单段不会同步到展示段。
 - `Ear.L/R` 和 `EarTip.L/R` 分段控制双耳，保留 `Fold` 下折。重建时按头部运动计算左右耳各自的惯性和回弹，循环先预跑再写入关键帧。改头部动作后需同步修耳朵或从脚本重建。
-- V0.4 移除了两侧袖子及其绒毛，保留 `Arm.L/R → Paw.L/R` 的骨骼层级。每只爪是半径 0.276 的独立球体，绕球心转动。眼皮由 `LowerLid`、`CloseLid` 形态键控制。摇草从 `Paw.L` 经 `Reed → Plume → PlumeTip` 传递运动，叶片、穗头和细芒随草茎弯曲。
+- 双爪没有袖子及其绒毛，保留 `Arm.L/R → Paw.L/R` 的骨骼层级。每只爪是半径 0.276 的独立球体，绕球心转动。眼皮由 `LowerLid`、`CloseLid` 形态键控制。摇草从 `Paw.L` 经 `Reed → Plume → PlumeTip` 传递运动，叶片、穗头和细芒随草茎弯曲。
+- 新动作和两段摇草在动作编辑器有中文姿势标记。资产浏览器切到「当前文件」，搜索 `Pose •` 找到代表姿势。每项记录原动作和从 1 开始的帧号，含道具、眼神和镜头；修改单帧资产不会反向修改原动作。
 
 <a id="v03-重建与检查"></a>
 
-## V0.4 重建与检查
+## V0.5 重建与检查
 
-在仓库根目录、同一个 shell 中执行。`build.py` 只接受后台打开的 `Daimao-v0.2.blend`，不会继承后续母版的手改。默认输出到 `blender/local/v0.4/candidate`；下面新建目录，避免改写母版或报告。
+在仓库根目录、同一个 shell 中执行。`build.py` 只接受后台打开的 `Daimao-v0.2.blend`，不会继承后续母版的手改。默认输出到 `blender/local/v0.5/candidate`；下面新建目录，避免改写母版或报告。一次只启动一个 Blender，先保存桌面上其他工作，检查内存、显存和磁盘余量。
 
 ```sh
 m=blender/motion
@@ -27,27 +28,28 @@ DAIMAO_ASSETS=$(mktemp -d blender/local/motion.XXXXXXXX) || exit 1
 export DAIMAO_ASSETS
 candidate="$DAIMAO_ASSETS/Candidate.blend"
 ./blender/studio -b blender/local/v0.2/Daimao-v0.2.blend -t 3 --python-exit-code 1 -P "$m/build.py" || exit 1
-cmp "$m/manifest.json" "$DAIMAO_ASSETS/manifest.json" || exit 1
+cmp daimao/albums/v0.5.json "$DAIMAO_ASSETS/manifest.json" || exit 1
 ./blender/studio -b "$candidate" -t 3 --python-exit-code 1 -P blender/check.py || exit 1
-for check in check_rig check_extras check_ears validate contacts check_shot; do
+for check in check_fleece check_rig check_stage check_extras check_shot validate contacts check_ears; do
   ./blender/studio -b "$candidate" -t 3 --python-exit-code 1 -P "$m/$check.py" || exit 1
 done
 ```
 
-逐项确认 `PASS`。每次重新打开候选，检查不保存工程。`blender/check.py` 查制作环境（含 Rigify、本机 MCP 插件与 OptiX）、材质和骨架；`check_rig` 查绑定、动作槽与首尾姿势；`check_extras` 查侧身、握持、蝴蝶和草等道具的显隐与复位。其余报告写在候选旁：
+逐项确认 `PASS`。每次重新打开候选，检查不保存工程。`blender/check.py` 查制作环境（含 Rigify、本机 MCP 插件与 OptiX）、材质和骨架；`check_fleece` 查蓝莓绒面的着色路径和颗粒；`check_rig` 查绑定、动作槽与首尾姿势；`check_extras` 查侧身、握持、蝴蝶和草等道具的显隐与复位。其余报告写在候选旁：
 
 | 报告 | 检查范围 |
 |---|---|
-| `ears-check.json` | `check_ears` 查 18 段耳根、耳尖轨迹，极值帧查耳网格自交和毛根贴合 |
-| `motion-check.json` | `validate` 以 60 Hz 查 43 段接缝、圆爪轨迹、支撑脚、足底高度和毛发数量 |
-| `contact-check.json` | `contacts` 确认没有可见袖子，查 43 段双爪间距及与脸、头套、胸前的距离和脚部接触；`TAKES=Working,Walk` 可限定片段，会改写报告 |
+| `stage-check.json` | `check_stage` 复核 24 个姿势资产、投影和道具握点，测量咬草、喝药、吹号、枕爪和小鸭接触 |
+| `ears-check.json` | `check_ears` 查 65 段耳根、耳尖轨迹，极值帧查耳网格自交和毛根贴合 |
+| `motion-check.json` | `validate` 以 60 Hz 查 65 段接缝、圆爪轨迹、支撑脚、足底高度和毛发数量 |
+| `contact-check.json` | `contacts` 确认没有可见袖子，查 65 段双爪间距及与地面、脸、头套、胸前的距离和脚部接触；`TAKES=Working,Walk` 可限定片段，会改写报告 |
 | `camera-check.json` | `check_shot` 按真实 `Portrait` 相机逐半帧投影长短摇草，查景深下的脸部净距、裁切、台沿与脚线，抽查 `Showcase` 镜头一致性及回正复位 |
 
 间距阈值不能排除所有穿插，仍需看连续画面和换片。单测绑定可在另一个空目录用 `PROBE=1` 运行 `build.py`，只生成 `Probe.blend`，再用 `check_rig.py` 检查。
 
 ### 导出与回看
 
-沿用上面的候选与 `DAIMAO_ASSETS`。`render.py` 读工程旁的清单，写同级 `frames/`，续跑按各段 `hashes.json` 复用工程与帧哈希都匹配的 PNG。系统 Python 脚本默认读写 `blender/local/v0.4`，需支持 WebP 的 Pillow；视频另需支持 `libvpx-vp9`、`concat` 和 `setts` 的 FFmpeg 及 ffprobe。
+沿用上面的候选与 `DAIMAO_ASSETS`。`render.py` 读工程旁的清单，写同级 `frames/`，续跑按各段 `hashes.json` 复用工程与帧哈希都匹配的 PNG。系统 Python 制作脚本默认读写 `blender/local/v0.5`，需支持 WebP 的 Pillow；视频另需支持 `libvpx-vp9`、`concat` 和 `setts` 的 FFmpeg 及 ffprobe。
 
 **只做 Codex**：`--codex` 按[采样表](motion/codex_sheet.py)只渲染 46 张不同的源帧，不能与 `--takes`、`--limit` 合用。前两条生成[终端](../docs/pet.md) V1 的 `codex/daimao/`（8 列 × 9 行）。[桌面 Mini](../docs/codex-desktop.md#从母版导出) 复用其中一部分，另从母版渲染 48 张视线和小跑姿势，导出 V3 的 `codex/daimao-mini/`（8 列 × 17 行）。两套输出各有 `spritesheet.webp` 和 `pet.json`。
 
@@ -58,10 +60,11 @@ python3 "$m/codex_sheet.py" || exit 1
 python3 "$m/codex_sheet.py" --mini
 ```
 
-**全量导出**：目标为 2686 张 768×768 透明 PNG（30 fps，Cycles GPU、OptiX、48 采样）。单卡机器上按顺序运行，开始前保存其他工作并确认内存余量。试片可在渲染命令的 `-P "$m/render.py"` 后加 `-- --takes Foxtail FoxtailIdle --output "$DAIMAO_ASSETS/sample"`。全量帧备齐后按需运行各打包命令。若还需要 Mini，补跑上方最后两条；`mini-poses/` 已存在时先核对母版摘要，复用或移走备份。
+**全量导出**：目标为 7286 张 768×768 透明 PNG（30 fps，Cycles GPU、OptiX、48 采样）。单卡机器上按顺序运行。试片可在渲染命令的 `-P "$m/render.py"` 后加 `-- --takes Foxtail FoxtailIdle Nibble --output "$DAIMAO_ASSETS/sample"`。全量帧备齐后按需运行各打包命令。若还需要 Mini，补跑上方最后两条；`mini-poses/` 已存在时先核对母版摘要，复用或移走备份。
 
 ```sh
 ./blender/studio -b "$candidate" -t 3 --python-exit-code 1 -P "$m/render.py" || exit 1
+bin/daimao check --full || exit 1
 python3 "$m/webm.py" || exit 1
 python3 "$m/viewer.py"
 python3 "$m/codex_sheet.py"
@@ -69,8 +72,8 @@ python3 -m daimao.dsh_sheet
 python3 "$m/dsh_pack.py"
 ```
 
-- **离线评审**：`webm.py` 编码 43 段透明 VP9 WebM，回解检查帧数、透明度和底边，见 `webm-check.json`。可用 `--takes Idle Working` 选段。备齐后由 `viewer.py` 生成 `index.html` 和连续的 `review-*.webm`，回看还需保留 `webm/`。详见[评审操作](../docs/viewer.md)。
-- **DSH 窗口内图集**：`daimao.dsh_sheet` 从 18 段 PNG 逐帧生成 `dsh-ui/animation.webp`，832 格，单格 128×156。见[图集规格](../docs/dsh-ui.md)和[切点与显示尺寸](../docs/motion.md)。
+- **离线评审**：`webm.py` 编码 65 段透明 VP9 WebM，回解检查帧数、透明度和底边，见 `webm-check.json`。可用 `--takes Idle Working` 选段。备齐后由 `viewer.py` 生成 `index.html` 和连续的 `review-*.webm`，回看还需保留 `webm/`。详见[评审操作](../docs/viewer.md)。
+- **DSH 窗口内图集**：`daimao.dsh_sheet` 从 18 段 PNG 逐帧生成 `dsh-ui/animation.webp`，920 格，单格 128×156。见[图集规格](../docs/dsh-ui.md)和[切点与显示尺寸](../docs/motion.md)。
 - **dsh-pet**：`dsh_pack.py` 从 PNG 生成 `dsh-pet/daimao-config.json` 和 `dsh-pet/daimao-animation/` 下的透明 WebM（1024×576）。侧身系列合成 `Side`，两圈 `Working` 接一圈 `Groove` 合成工作视频。详见[宿主与素材格式](../docs/research/asset-reuse.md)。
 
 ### 已完成的验证
@@ -86,7 +89,7 @@ python3 "$m/dsh_pack.py"
 
 **复测命令**：缺少相应变量时部分测试会跳过。
 
-- `BLENDER_MASTER`：V0.4 工程文件路径（如 `export BLENDER_MASTER="$candidate"`），同目录需有 `manifest.json`。测试会在临时目录渲染并验证损坏修复。
+- `BLENDER_MASTER`：V0.5 工程文件路径（如 `export BLENDER_MASTER="$candidate"`），同目录需有 `manifest.json`。测试会在临时目录渲染并验证损坏修复。另一个测试需要本地 Codex 源帧缓存。
 - `DAIMAO_PET_HOST`：含 `node_modules/dsh-pet` 和 `electron/electron` 的 Linux 测试目录，需 `xvfb-run` 和可用的沙箱。
 - `VIEWER_BROWSER`：支持沙箱的 Chrome / Chromium 可执行文件路径，Node 需能加载 Playwright。
 

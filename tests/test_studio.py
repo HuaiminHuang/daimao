@@ -26,4 +26,4 @@ class StudioTest(unittest.TestCase):
 
             flags = ["--offline-mode", "--disable-autoexec"]
             self.assertEqual(studio("-b", "v 2.blend"), flags + ["-b", "v 2.blend"])
-            self.assertEqual(studio(), flags + [str(repo / "blender/local/v0.4/Daimao-v0.4.blend")])
+            self.assertEqual(studio(), flags + [str(repo / "blender/local/v0.5/Daimao-v0.5.blend")])

@@ -38,6 +38,7 @@ def stats():
         out["hood" + side] = clearance("Hood", p)
         out["face" + side] = clearance("Face", p)
         out["chest" + side] = clearance("Jacket", p)
+        out["floor" + side] = p.z - .276
         out["screen" + side] = ((cam @ p) - (cam @ point("Hood"))).xy.length
         out["feet" + side] = -clearance("Belly", point("Foot." + side))
     out["hands"] = (point("Paw.L") - point("Paw.R")).length
@@ -45,7 +46,7 @@ def stats():
 
 
 # Soft fingertip contacts may compress the short pile by at most 0.015 units.
-limits = {"hood": 0.261, "face": 0.27, "chest": 0.261, "hands": 0.544, "feet": -0.245}
+limits = {"hood": 0.261, "face": 0.27, "chest": 0.261, "hands": 0.544, "feet": -0.245, "floor": -.001}
 failures = []
 report = {}
 for clip in spec["clips"]:

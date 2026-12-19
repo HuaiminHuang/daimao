@@ -164,7 +164,7 @@ def check_grass(part):
             assert (v-q).dot(normal) > 0 and distance > .012, (ad.action.name, s.frame_current, part, body)
 
 
-for name, end in (("Foxtail", 150), ("FoxtailIdle", 56)):
+for name, end in (("Foxtail", 300), ("FoxtailIdle", 144)):
     for f in (0, end):
         play(name, f)
         assert not any(visible(n) for n in ("Stem", "Seed head", "Awns"))
@@ -193,7 +193,7 @@ for name, end in (("Foxtail", 150), ("FoxtailIdle", 56)):
 for name, start, end, side in (
     ("Peekaboo", 0, 78, "R"), ("Peekaboo", 0, 78, "L"), ("Rub", 8, 15, "L"),
     ("Rub", 44, 52, "L"), ("Groove", 0, 32, "R"), ("Groove", 0, 32, "L"),
-    ("Shades", 0, 75, "L"), ("Dance", 3, 12, "R"), ("Foxtail", 0, 150, "L"),
+    ("Shades", 0, 75, "L"), ("Dance", 3, 12, "R"), ("Foxtail", 0, 300, "L"),
 ):
     prev = velocity = None
     for i in range(2 * start, 2 * end + 1):

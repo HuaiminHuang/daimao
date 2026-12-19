@@ -7,15 +7,18 @@ from math import pi, sin, tau
 from pathlib import Path
 
 import bpy
+import numpy as np
 from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
+from mathutils import Euler
 
 source = Path(__file__).resolve().parent
-out = Path(os.getenv("DAIMAO_ASSETS") or source.parent / "local/v0.4/candidate").resolve()
+out = Path(os.getenv("DAIMAO_ASSETS") or source.parent / "local/v0.5/candidate").resolve()
 sys.path.insert(0, str(source))
 import ears
 import portrait
+import props
 from binding import install, pose, rig, s
-from score import CLIPS, FPS, ORDER, SUBSTEPS, manifest
+from score import CLIPS, FPS, MARKS, ORDER, SUBSTEPS, manifest
 
 assert bpy.app.background and Path(bpy.data.filepath).name == "Daimao-v0.2.blend"
 assert rig.animation_data.action is None and not rig.animation_data.nla_tracks
@@ -23,8 +26,8 @@ assert s.render.fps / s.render.fps_base == 24
 s.render.fps = FPS
 s.render.fps_base = 1.0
 if any(
-    (out / path).exists() for path in ("Daimao-v0.4.blend", "frames", "Candidate.blend", "Probe.blend", "manifest.json")
-):
+    (out / path).exists() for path in ("frames", "Candidate.blend", "Probe.blend", "manifest.json")
+) or any(out.glob("Daimao-*.blend")):
     raise FileExistsError(f"Choose a fresh DAIMAO_ASSETS folder for the candidate: {out}")
 out.mkdir(parents=True, exist_ok=True)
 probe = os.getenv("PROBE")
@@ -38,6 +41,12 @@ def channel(bone, key):
     if key in ("Fold", "Pout", "Park", "LowerLid", "CloseLid", *portrait.CHANNELS):
         return b.path_from_id() + f'["{key}"]'
     return b.path_from_id(key)
+
+
+def packed(samples):
+    # One float array per channel. Keep the 60 Hz reel in memory once, without
+    # retaining a dictionary and several hundred tuples for every sample.
+    return {key: np.array([row[key] for row in samples], dtype=np.float32) for key in neutral}
 
 
 def write_curves(action, samples, steps=1):
@@ -57,21 +66,17 @@ def write_curves(action, samples, steps=1):
                 continue
             curve = bag.fcurves.ensure(data_path, index=axis, group_name=bone)
             pts = curve.keyframe_points
-            series = [x[bone, path][axis] for x in samples] if samples else [value]
+            series = samples[bone, path][:, axis] if samples else np.array([value])
             if bone == "Root" and path == "rotation_euler" and axis == 1:
                 # A full spin ends at -2π. Preserve that winding into the
                 # next clip so scrubbing the last half-frame never spins back.
-                for i in range(1, len(series)):
-                    series[i] += tau * round((series[i - 1] - series[i]) / tau)
+                series = np.unwrap(series.astype(np.float64), period=tau)
             # Preserve exact sampled timing, collapse constant stretches.
-            last = len(series) - 1
-            keys = [
-                (i / steps + 1, x)
-                for i, x in enumerate(series)
-                if i == 0 or i == last or abs(x - series[i - 1]) > 1e-7 or abs(x - series[i + 1]) > 1e-7
-            ]
-            pts.add(len(keys))
-            pts.foreach_set("co", [v for pair in keys for v in pair])
+            changed = np.abs(np.diff(series)) > 1e-7
+            ids = np.flatnonzero(np.r_[True, changed] | np.r_[changed, True])
+            keys = np.column_stack((ids / steps + 1, series[ids])).astype(np.float32)
+            pts.add(len(ids))
+            pts.foreach_set("co", keys.ravel())
             for k in pts:
                 k.interpolation = "LINEAR"
             curve.update()
@@ -88,11 +93,13 @@ def create(name, kind, samples, steps=SUBSTEPS):
     a.use_fake_user = True
     a.asset_mark()
     a["kind"] = kind
-    frames, tail = divmod(len(samples) - 1, steps)
+    frames, tail = divmod(len(next(iter(samples.values()))) - 1, steps)
     assert tail == 0
     a["frames"] = frames
     a["samples_per_frame"] = steps
     a.asset_data.description = f"Daimao · {kind} · {frames} frames · {FPS} fps · {steps * FPS} Hz keys"
+    for tick, label in MARKS.get(name, ()):
+        a.pose_markers.new(label).frame = 1 + tick
     write_curves(a, samples, steps)
     a.use_frame_range = True
     a.frame_start = 1
@@ -100,6 +107,36 @@ def create(name, kind, samples, steps=SUBSTEPS):
     a.use_cyclic = kind in ("loop", "hold", "reel")
     ad.action = None
     return a
+
+
+def pose_asset(name, rows):
+    marks = MARKS[name]
+    frame, title = marks[len(marks)//2]
+    asset = bpy.data.actions.new("Pose • " + name)
+    asset.use_fake_user = True
+    asset.asset_mark()
+    asset.asset_data.description = f"{name} · {title} · {frame+1} 帧"
+    asset["source_frame"] = frame+1
+    asset["source_action"] = name
+    write_curves(asset, packed([rows[frame*SUBSTEPS]]))
+    ad.action = None
+
+
+def unwind(rows):
+    # Resolve the two Euler branches of absolute prop targets as the wrists
+    # pass 90 degrees. Parked accessories return to their edit-space axes.
+    last = {}
+    for row in rows:
+        for bone in props.DEFS:
+            if row[bone, "Park"][0]:
+                last.pop(bone, None)
+                continue
+            key = (bone, "rotation_euler")
+            rot = Euler(row[key])
+            if bone in last:
+                rot = rot.to_matrix().to_euler(rot.order, last[bone])
+                row[key] = tuple(rot)
+            last[bone] = rot
 
 
 def set_stage(a):
@@ -142,7 +179,7 @@ if probe:
             )
         return pose(dict(blink=1 - t, mood=t - 1))
 
-    set_stage(create("Probe", "once", [test(f) for f in range(37)], steps=1))
+    set_stage(create("Probe", "once", packed([test(f) for f in range(37)]), steps=1))
     path = str(out / "Probe.blend")
 else:
     library = {}
@@ -150,13 +187,20 @@ else:
         n, kind, fn = CLIPS[name]
         rows = [pose(fn(i / SUBSTEPS)) for i in range(n * SUBSTEPS + 1)]
         ears.spring(rows, kind, FPS * SUBSTEPS, bisect=name in ("Working", "Groove", "Drag"))
-        library[name] = rows
-        create(name, kind, rows)
-    reel = []
+        unwind(rows)
+        library[name] = packed(rows)
+        create(name, kind, library[name])
+        if name in MARKS:
+            pose_asset(name, rows)
+        print("Baked", name, n, flush=True)
+    length = 0
     for name in ORDER:
-        s.timeline_markers.new(name, frame=len(reel) // SUBSTEPS + 1)
-        reel.extend(library[name][:-1])
-    reel.append(neutral)
+        s.timeline_markers.new(name, frame=length + 1)
+        length += CLIPS[name][0]
+    reel = {
+        key: np.concatenate([library[name][key][:-1] for name in ORDER] + [np.array([value], np.float32)])
+        for key, value in neutral.items()
+    }
     set_stage(create("Showcase", "reel", reel))
     path = str(out / "Candidate.blend")
     (out / "manifest.json").write_text(json.dumps(manifest(), indent=2) + "\n")

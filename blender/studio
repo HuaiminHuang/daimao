@@ -4,6 +4,6 @@ base=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 export BLENDER_USER_RESOURCES="$base/.local-blender/profile"
 export BLENDERMCP_NO_UPDATE_CHECK=1 DISABLE_TELEMETRY=true
 if [ "$#" -eq 0 ]; then
-    set -- "$base/blender/local/v0.4/Daimao-v0.4.blend"
+    set -- "$base/blender/local/v0.5/Daimao-v0.5.blend"
 fi
 exec "$HOME/.local/opt/blender-5.2.6-linux-x64/blender" --offline-mode --disable-autoexec "$@"

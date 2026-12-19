@@ -48,10 +48,7 @@ s.frame_set(1)
 rest = [points(o) for o in ears]
 tip = [np.flatnonzero(coords[:, 2] > coords[:, 2].max() - 0.04) for coords in rest]
 data = {}
-for name in (
-    "Idle", "SideIn", "SideLook", "SideRun", "Working", "Groove", "Done", "Error", "Drag", "Bow",
-    "Shades", "Listen", "Rub", "Peekaboo", "Dance", "Foxtail", "FoxtailIdle", "Flutter",
-):
+for name in dict.fromkeys(m.name for m in sorted(s.timeline_markers, key=lambda x: x.frame)):
     ad.action = bpy.data.actions[name]
     ad.action_slot = ad.action.slots[0]
     paths = []
@@ -68,6 +65,10 @@ for name in (
     vel = np.linalg.norm(np.diff(tracks, axis=0), axis=2)
     assert maxroot < 0.0001, (name, maxroot)
     assert vel.max() < 0.31, (name, vel.max())
+    if name == "Idle":
+        assert .032 < span.min() < .125, (name, "soft ear travel during breathing", span)
+    if name == "Working":
+        assert .235 < span.min() < .46, (name, "follow the forward step", span)
     if name in ("SideIn", "SideLook", "Done", "Working"):
         assert span.min() > 0.04, (name, span)
     if name in ("SideIn", "SideLook"):

@@ -10,7 +10,7 @@ HEIGHT = 1.779
 FAR = 768.0
 NEAR = 2.72
 CHANNELS = ("CameraX", "CameraY", "CameraZ", "Elevation", "Lens", "Projection", "Focus", "FStop",
-            "Bounce", "ChinFill", "PlumeRim")
+            "Bounce", "ChinFill", "PlumeRim", "Azimuth")
 projection = {}
 
 
@@ -58,7 +58,29 @@ def framing(dolly):
     aperture = .72 + 52 * (1 - dolly)**2
     light = dolly**1.6
     return (*stage(0, d, height), pi/2 + tilt, lens, projection[mode], float(dolly > .5), aperture,
-            21 + 18 * dolly**2, 92 * light, 127 * light)
+            21 + 18 * dolly**2, 92 * light, 127 * light, radians(28))
+
+
+def orbit(v):
+    """Orbit a point on the stage while holding the framing at its depth."""
+    w = v("shot")
+    u = max(0, (w - .16)/.84)
+    angle = radians(v("orbit"))
+    tilt = (1-w) * atan2(.55, 8) + radians(v("overhead"))
+    # Match the fixed orthographic gate on the far rail. Only start
+    # changing width once the camera has switched to perspective.
+    width = SPAN + (v("span") / w - SPAN) * u*u*(3 - 2*u)
+    d = 1 / ((1-u)/FAR + u*w/v("distance"))
+    mode = "PERSP" if w > .13 else "ORTHO"
+    # The orthographic camera can move freely along its viewing ray. Travel
+    # out before the lens takes over to keep the first perspective step tiny.
+    if w <= .11:
+        d = (8**2 + .55**2)**.5 * (1-w/.11) + FAR * w/.11
+    lens = 50 if w <= .11 else 36*d/width
+    target = stage(v("centerX"), v("centerD"), HEIGHT*(1-w) + v("centerZ"))
+    extent = d*cos(tilt)
+    origin = target + stage(sin(angle)*extent, cos(angle)*extent, d*sin(tilt)) - stage(0, 0, 0)
+    return (*origin, pi/2 - tilt, lens, projection[mode], 0, 52.72, 21, 0, 0, radians(28)+angle)
 
 
 def install(camera, rig, control):
@@ -89,6 +111,7 @@ def install(camera, rig, control):
         (scene.objects["Bounce"].data, "energy", -1),
         (softbox("Chin fill", (-2.21, 3.1, 1.44), 2.4, (.97, .96, 1)), "energy", -1),
         (softbox("Plume rim", (2.48, -.1, 2.54), 2.3, (.72, .89, 1)), "energy", -1),
+        (camera, "rotation_euler", 2),
     )
     for key, value, (obj, path, i) in zip(CHANNELS, framing(0), paths):
         control(root, key, value, -FAR, 10000)
@@ -99,6 +122,7 @@ def install(camera, rig, control):
         target.data_path = root.path_from_id() + f'["{key}"]'
 
 
-def pose(out, dolly):
-    for key, value in zip(CHANNELS, framing(dolly)):
+def pose(out, v):
+    shot = orbit(v) if v("shot") else framing(v("dolly"))
+    for key, value in zip(CHANNELS, shot):
         out["Root", key] = (value,)

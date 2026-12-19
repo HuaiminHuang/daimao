@@ -53,10 +53,14 @@ def spring(rows, kind, fps, bisect=False):
             accel = (prev + nxt - 2 * here) * (fps * fps)
             velocity = (nxt - prev) * (0.5 * fps)
             inv = h.to_3x3().normalized().transposed()
-            force = inv @ (-accel - 1.2 * velocity + gravity) - gravity
-            load.append(axis.cross(force) / 0.68)
-        omega = 17.6 if side == 1 else 16.9
-        omega2 = 22.5 if side == 1 else 21.4
+            force = inv @ (-accel - 1.85 * velocity + gravity) - gravity
+            torque = axis.cross(force) / .68
+            # The thin base yields more in the fore/aft direction. Ease off
+            # for large impulses so a turn or a landing cannot snap the tips.
+            torque.x *= 1 + .37 / (1 + (torque.x/40)**2)
+            load.append(torque)
+        omega = 16.4 if side == 1 else 15.8
+        omega2 = 20.9 if side == 1 else 19.9
         x = Vector()
         v = Vector()
         y = Vector()
@@ -73,7 +77,7 @@ def spring(rows, kind, fps, bisect=False):
 
         for i in range(-n * 3 if loop else 0, n + 1):
             if i >= 0:
-                states.append((limited(x, 0.181), limited(y, 0.256)))
+                states.append((limited(x, 0.195), limited(y, 0.27)))
             a, b = forces(i), forces(i + 1)
             # Semi-implicit integration. The end of the ear bends further
             # as the stiffer lower portion begins to return to equilibrium.
