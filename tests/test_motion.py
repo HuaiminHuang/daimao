@@ -238,7 +238,7 @@ class MotionTest(unittest.TestCase):
 
     def test_stop_permission_and_interrupt_never_latch_wait_or_celebrate(self):
         self.play("thinking", 35)
-        for state in ("permission", "stopping", "interrupted", "unknown", "idle"):
+        for state in ("permission", "stopping", "request_failed", "interrupted", "unknown", "idle"):
             clips = self.play(state, 66)
             self.assertFalse(set(clips) & {"Done", "Clear", "Photo", "Error", "Waiting"})
         self.assertEqual(self.play("idle", 10), ["Idle"])

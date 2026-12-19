@@ -11,9 +11,9 @@ SCRIPT = Path(__file__).resolve().parents[1] / "daimao" / "codex.py"
 EVENTS = {
     "UserPromptSubmit": "start",
     "PreModelRequest": "thinking",
-    "PostModelRequest": "thinking",
+    "PostModelRequest": "step_end",
     "PreCompact": "thinking",
-    "PostCompact": "thinking",
+    "PostCompact": "step_end",
     "PreToolUse": "tool_start",
     "PostToolUse": "tool_end",
     "PermissionRequest": "permission",
@@ -103,6 +103,62 @@ class CodexTest(unittest.TestCase):
             self.invoke(payload)
         with self.assertRaises(TimeoutError):
             self.server.accept()
+
+    def test_delayed_post_hook_cannot_restart_a_stopping_turn(self):
+        from daimao.state import Tracker
+
+        for before, after in (("PreModelRequest", "PostModelRequest"), ("PreCompact", "PostCompact")):
+            with self.subTest(after=after):
+                tracker = Tracker("codex")
+                for now, name in enumerate(("UserPromptSubmit", before, "Stop", after)):
+                    self.invoke(dict(hook_event_name=name, session_id="s", turn_id="one"))
+                    tracker.feed(self.receive(), now)
+                self.assertEqual(tracker.view(3).state, "stopping")
+                self.assertEqual(tracker.view(4.5).state, "idle")
+
+                # The host can still start another attempt in the same turn.
+                self.invoke(dict(hook_event_name=before, session_id="s", turn_id="one"))
+                tracker.feed(self.receive(), 5)
+                self.assertEqual(tracker.view(5).state, "thinking")
+                self.assertEqual(tracker.view(5).serial, 1)
+
+    def test_failed_sampling_is_correlated_without_forwarding_model_details(self):
+        from daimao.state import Tracker
+
+        tracker = Tracker("codex")
+        data = dict(session_id="s", turn_id="one", kind="sampling", request_id="r", attempt_number=1)
+        self.invoke(dict(data, hook_event_name="PreModelRequest"))
+        start = self.receive()
+        self.assertEqual(start, dict(source="codex", event="thinking", session="s", turn="one", id="1:r"))
+        tracker.feed(start, 0)
+        self.invoke(dict(data, hook_event_name="PostModelRequest", status="failed",
+                         error="private", response_id="sensitive", token_usage={"input": 123}))
+        failed = self.receive()
+        self.assertEqual(failed, dict(start, event="step_failed"))
+        tracker.feed(failed, 2)
+        self.assertEqual(tracker.view(2).label, "本次请求失败")
+        self.assertEqual(tracker.view(4.5).state, "idle")
+
+        self.invoke(dict(data, hook_event_name="PreModelRequest", attempt_number=2))
+        retry = self.receive()
+        self.assertEqual(retry, dict(start, id="2:r"))
+        tracker.feed(retry, 5)
+        self.assertEqual(tracker.view(5).state, "thinking")
+        self.assertEqual(tracker.view(5).serial, 1)
+        self.invoke(dict(data, hook_event_name="PostModelRequest", attempt_number=2, status="completed"))
+        self.assertEqual(self.receive(), dict(retry, event="step_end"))
+
+    def test_non_sampling_or_incomplete_status_does_not_invent_a_failure(self):
+        base = dict(hook_event_name="PostModelRequest", session_id="s", turn_id="t",
+                    request_id="r", attempt_number=1, status="failed", kind="sampling")
+        for change in ({"kind": "background_compaction"}, {"kind": "foreground_compaction"},
+                       {"status": "cancelled"}, {"status": "other"}, {"request_id": ""},
+                       {"attempt_number": 0}, {"attempt_number": True}, {"request_id": "x" * 256}):
+            with self.subTest(change=change):
+                self.invoke(base | change)
+                packet = self.receive()
+                self.assertEqual(packet["event"], "step_end")
+                self.assertLessEqual(len(packet.get("id", "")), 256)
 
     def test_missing_listener_does_not_affect_approval(self):
         self.server.close()

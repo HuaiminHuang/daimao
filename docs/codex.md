@@ -57,12 +57,14 @@ python3 -m daimao uninstall codex
 
 ## 信号和限制
 
-按[本机事件协议](protocol.md)发送事件类别、来源、会话和轮次标识，工具另带调用标识。命令不读会话文件，不落日志，不发送正文、工具参数、结果、错误原文或工作目录。没有监听端、输入异常或超时会静默丢弃，正常退出码为 0。
+按[本机事件协议](protocol.md)发送事件类别、来源、会话和轮次标识，工具和可配对的模型请求另带 `id`。命令不读会话文件，不落日志，不发送正文、工具参数、结果、错误原文或工作目录。没有监听端、输入异常或超时会静默丢弃，正常退出码为 0。
 
 | Codex 事件 | 呆猫事件 | 含义 |
 | --- | --- | --- |
 | `UserPromptSubmit` | `start` | 提交尝试，后续仍可能被拦截 |
-| `PreModelRequest`、`PostModelRequest`、`PreCompact`、`PostCompact` | `thinking` | 请求、重试或压缩；单次请求结果不能判定整轮成败 |
+| `PreModelRequest`、`PreCompact` | `thinking` | 发起请求、重试或压缩；同轮可以继续 |
+| `PostModelRequest` 报告可配对的采样请求 `failed` | `step_failed` | 短暂提示「本次请求失败」，同轮重试可恢复处理 |
+| 其余 `PostModelRequest`、`PostCompact` | `step_end` | 单次请求或压缩结束，只刷新活动轮次的静默计时 |
 | `PreToolUse`、`PostToolUse` | `tool_start`、`tool_end` | 按 `tool_use_id` 配对；部分工具无回调，结束也可能是非零退出 |
 | `PermissionRequest` | `permission` | 可能需要确认，也可能自动裁决；无对应裁决事件 |
 | `Stop` | `stopping` | 准备收尾，仍可能续跑 |
@@ -71,7 +73,11 @@ python3 -m daimao uninstall codex
 
 忽略带 `agent_id` 的子代理事件。只有 `SessionEnd` 可以没有 `turn_id`；其他事件缺轮次时直接忽略，不推测最近轮次。没有可靠的整轮完成、失败或进度百分比信号。
 
-除同步的 `SessionEnd` 外都登记为异步命令，可能排队、乱序或随会话结束被取消。每条命令配置 1 秒超时；脚本观察阶段另设 400 毫秒上限，套接字操作超时 50 毫秒。超过 4 MiB 的输入会丢弃。只做即时提示，无重放或补发。
+`kind=sampling` 时，用 Codex 给出的 `attempt_number:request_id` 配对同一次模型请求。仅传关联标识，不传服务商的 `response_id`、模型名、用量或错误详情。标识缺失或过长时退回普通的 `thinking` 和 `step_end`。单次请求的 `cancelled` 也不会代替 `Interrupt`。
+
+除同步的 `SessionEnd` 外都登记为异步命令，可能排队、乱序或随会话结束被取消。例如先收到 `Stop`，再收到 `PostModelRequest`，呆猫仍会在收尾后回到待机；同轮的新请求可以再次启动处理。更新代码后请重启独立窗口，让发送端和接收端都识别新事件。已有的 11 项登记命令保持不变。
+
+每条命令配置 1 秒超时；脚本观察阶段另设 400 毫秒上限，套接字操作超时 50 毫秒。超过 4 MiB 的输入会丢弃。只做即时提示，无重放或补发。
 
 ## V0.4 隔离验收记录
 

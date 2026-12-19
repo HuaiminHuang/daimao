@@ -9,7 +9,7 @@ _PAIRS = {
 }
 _COMMON = {"start", "thinking", "tool_start", "tool_end", "interrupted", "unknown", "session_end"}
 _EVENTS = {
-    "codex": _COMMON | {"permission", "stopping"},
+    "codex": _COMMON | {"permission", "stopping", "step_end", "step_failed"},
     "dsh": _COMMON | _PAIRS.keys() | {"completed", "error"},
 }
 _TERMINAL = {
@@ -25,6 +25,7 @@ _LABELS = {
     "working": "正在执行",
     "waiting": "需要确认",
     "permission": "可能需要确认",
+    "request_failed": "本次请求失败",
     "stopping": "收尾中，结果未知",
     "done": "本轮已完成",
     "error": "本轮出错",
@@ -45,7 +46,9 @@ def _valid(packet, source):
     identifiers = {"session"}
     if event != "session_end" or "turn" in packet:
         identifiers.add("turn")
-    if event in _PAIRS:
+    if event in _PAIRS or event == "step_failed":
+        identifiers.add("id")
+    elif source == "codex" and event in ("thinking", "step_end") and "id" in packet:
         identifiers.add("id")
     keys = identifiers | {"source", "event"}
     if source == "dsh":
@@ -115,7 +118,9 @@ class Tracker:
         self._seen = {}
         self._calls = {family: _Calls() for family in ("tool", "approval", "question")}
         self._hint_until = None
-        self._stopping = False
+        self._pause = None
+        self._attempt = None
+        self._ended_attempts = {}
 
     def _finish(self, result, now):
         _remember(self._closed, self._key, True)
@@ -126,7 +131,7 @@ class Tracker:
     def _expire(self, now):
         if self._key and now >= self._last + _STALE:
             # Anchor expiry to the signal, even after a long GUI suspension.
-            self._finish("idle" if self._stopping else "unknown", self._last + _STALE)
+            self._finish("idle" if self._pause else "unknown", self._last + _STALE)
 
     def feed(self, event: dict, now: float):
         if self._source == "standalone" or not _valid(event, self._source):
@@ -180,7 +185,10 @@ class Tracker:
                 return
             if self._key:
                 # A fresh submission can replace a missing end in this session.
-                if not self._stopping and (session != self._key[0] or kind != "start"):
+                can_yield = self._pause == "stopping" or (
+                    self._pause == "request_failed" and now >= self._last + _HOLD
+                )
+                if not can_yield and (session != self._key[0] or kind != "start"):
                     return
                 self._finish("idle", now)
             self._key = key
@@ -191,27 +199,51 @@ class Tracker:
         if kind in _TERMINAL:
             self._finish(_TERMINAL[kind], now)
             return
+        if kind in ("step_end", "step_failed"):
+            self._end_attempt(event, now)
+            return
+        if kind == "thinking" and "id" in event:
+            if event["id"] in self._ended_attempts or event["id"] == self._attempt:
+                return
+            self._attempt = event["id"]
         if calls is not None:
             if not calls.update(kind, event["id"], seq):
                 return
-            if self._stopping and kind == "tool_end":
+            if self._pause and kind == "tool_end":
                 return
         if kind == "stopping":
-            if self._stopping:
+            if self._pause == "stopping":
                 return
             tools = self._calls["tool"]
             tools.ended.update(tools.active)
             tools.active.clear()
-        self._stopping = kind == "stopping"
+        self._pause = "stopping" if kind == "stopping" else None
         self._hint_until = now + _HINT if kind == "permission" else None
         self._last = now
+
+    def _end_attempt(self, event, now):
+        # Async post-hooks can arrive after a retry or Stop. An end cannot
+        # resume a turn, extend a pause, or override an outstanding tool.
+        if "id" in event:
+            attempt = event["id"]
+            if attempt in self._ended_attempts:
+                return
+            _remember(self._ended_attempts, attempt, True)
+            if self._attempt is not None and self._attempt != attempt:
+                return
+        if self._pause:
+            return
+        self._last = now
+        if event["event"] == "step_failed" and not self._calls["tool"].active:
+            if self._hint_until is None or now >= self._hint_until:
+                self._pause = "request_failed"
 
     def view(self, now: float) -> View:
         self._expire(now)
         if not self._key:
             state = self._result if now < self._until else "idle"
-        elif self._stopping:
-            state = "stopping" if now < self._last + _HOLD else "idle"
+        elif self._pause:
+            state = self._pause if now < self._last + _HOLD else "idle"
         elif self._calls["approval"].active:
             state = "waiting"
         elif self._calls["question"].active:

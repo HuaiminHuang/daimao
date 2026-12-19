@@ -48,6 +48,9 @@ class TrackerTests(unittest.TestCase):
             dsh(10, "alien"),
             dsh(10, "permission"),
             dsh(10, "stopping"),
+            dsh(10, "step_end"),
+            dsh(10, "step_failed", id="a"),
+            dsh(10, "thinking", id="a"),
             dsh(10, "start", text="secret"),
             dsh(10, "start", id="x"),
             dsh(10, "tool_start"),
@@ -77,6 +80,9 @@ class TrackerTests(unittest.TestCase):
             codex("approval_start", id="x"),
             codex("approval_end", id="x"),
             codex("question_start", id="x"),
+            codex("step_failed"),
+            codex("step_end", id=""),
+            codex("thinking", id=42),
         ]:
             t.feed(packet, 0)
             self.assertFalse(t.view(0).connected)
@@ -237,6 +243,63 @@ class TrackerTests(unittest.TestCase):
         t.feed(codex("interrupted"), 14)
         self.assertGreater(t.view(14).serial, serial)
         self.assertEqual(t.view(14).state, "thinking")
+
+    def test_codex_step_ends_refresh_only_an_active_turn(self):
+        t = Tracker("codex")
+        t.feed(codex("step_end"), 0)
+        self.assertEqual(t.view(0).serial, 0)
+        t.feed(codex("start"), 1)
+        t.feed(codex("tool_start", id="a"), 2)
+        t.feed(codex("step_end"), 299)
+        self.assertEqual(t.view(303).state, "working")
+        t.feed(codex("stopping"), 304)
+        t.feed(codex("step_end", session="other"), 305)
+        t.feed(codex("step_end"), 307)
+        self.assertEqual(t.view(307).state, "idle")
+        t.feed(codex("start", session="other"), 308)
+        self.assertEqual(t.view(308).serial, 2)
+
+    def test_a_late_failure_cannot_hide_a_retry_or_a_stop(self):
+        t = Tracker("codex")
+        t.feed(codex("thinking", id="first"), 0)
+        t.feed(codex("thinking", id="retry"), 1)
+        t.feed(codex("step_failed", id="first"), 2)
+        self.assertEqual(t.view(2).state, "thinking")
+        t.feed(codex("stopping"), 3)
+        t.feed(codex("step_failed", id="retry"), 4)
+        t.feed(codex("thinking", id="retry"), 5)
+        self.assertEqual(t.view(5).state, "stopping")
+        self.assertEqual(t.view(5.5).state, "idle")
+        t.feed(codex("thinking", id="another"), 6)
+        self.assertEqual(t.view(6).state, "thinking")
+
+    def test_failed_attempt_preserves_tools_and_only_gives_way_after_the_hint(self):
+        t = Tracker("codex")
+        t.feed(codex("thinking", id="first"), 0)
+        t.feed(codex("tool_start", id="tool"), 1)
+        t.feed(codex("step_failed", id="first"), 2)
+        self.assertEqual(t.view(3).state, "working")
+        t.feed(codex("tool_end", id="tool"), 4)
+        t.feed(codex("thinking", id="next"), 5)
+        t.feed(codex("step_failed", id="next"), 6)
+        t.feed(codex("start", session="other"), 7)
+        t.feed(codex("step_failed", id="next"), 8)
+        self.assertEqual(t.view(8).state, "request_failed")
+        self.assertEqual(t.view(8.5).state, "idle")
+        t.feed(codex("thinking", session="other"), 9)
+        self.assertEqual(t.view(9).serial, 2)
+        self.assertEqual(t.view(9).state, "thinking")
+
+    def test_only_explicit_interrupt_finishes_an_unsuccessful_attempt(self):
+        t = Tracker("codex")
+        t.feed(codex("step_failed", id="alone"), 0)
+        self.assertEqual(t.view(0).serial, 0)
+        t.feed(codex("thinking", id="m"), 1)
+        t.feed(codex("step_failed", id="m"), 2)
+        self.assertEqual(t.view(2).state, "request_failed")
+        t.feed(codex("interrupted"), 3)
+        t.feed(codex("thinking", id="retry"), 4)
+        self.assertEqual(t.view(4).state, "interrupted")
 
     def test_interruption_and_session_disposal_release_lock(self):
         t = Tracker("codex")

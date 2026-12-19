@@ -14,9 +14,9 @@ from pathlib import Path
 EVENTS = {
     "UserPromptSubmit": "start",
     "PreModelRequest": "thinking",
-    "PostModelRequest": "thinking",
+    "PostModelRequest": "step_end",
     "PreCompact": "thinking",
-    "PostCompact": "thinking",
+    "PostCompact": "step_end",
     "PreToolUse": "tool_start",
     "PostToolUse": "tool_end",
     "PermissionRequest": "permission",
@@ -46,6 +46,14 @@ def _observe():
         packet["turn"] = _identifier(data["turn_id"])
     if event in ("tool_start", "tool_end"):
         packet["id"] = _identifier(data["tool_use_id"])
+    elif data["hook_event_name"] in ("PreModelRequest", "PostModelRequest") and data.get("kind") == "sampling":
+        # One generation may be retried. Don't send provider IDs, errors or usage.
+        number, request = data.get("attempt_number"), data.get("request_id")
+        if (type(number) is int and 1 <= number <= 0xFFFFFFFF
+                and isinstance(request, str) and request.strip() and len(f"{number}:{request}") <= 256):
+            packet["id"] = f"{number}:{request}"
+            if event == "step_end" and data.get("status") == "failed":
+                packet["event"] = "step_failed"
     line = (json.dumps(packet, ensure_ascii=False) + "\n").encode()
     if len(line) > 4096:
         return
