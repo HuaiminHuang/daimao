@@ -57,7 +57,7 @@ def spring(rows, kind, fps, bisect=False):
             torque = axis.cross(force) / .68
             # The thin base yields more in the fore/aft direction. Ease off
             # for large impulses so a turn or a landing cannot snap the tips.
-            torque.x *= 1 + .37 / (1 + (torque.x/40)**2)
+            torque.x *= 1 + .44 / (1 + (torque.x/37)**2)
             load.append(torque)
         omega = 16.4 if side == 1 else 15.8
         omega2 = 20.9 if side == 1 else 19.9

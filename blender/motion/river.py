@@ -70,7 +70,13 @@ def row(f):
     upper = (-0.36 + 0.1 * dip - 0.11 * draw, 1.24 - 0.12 * draw, 1.34 - 0.027 * dip + 0.046 * lift)
     axis = (sin(angle) * cos(sweep), -sin(sweep), -cos(angle) * cos(sweep))
     target(p, "R", grip, upper)
-    target(p, "L", grip, tuple(a + 0.78 * b for a, b in zip(upper, axis)))
+    # Reach for the shaft from behind once the wide blade has passed.
+    # Release it in reverse before the paddle shrinks into the upper paw.
+    lower = tuple(a + 0.78 * b for a, b in zip(upper, axis))
+    release = 1 - pulse(f, 20, 28, 251, 261)
+    target(p, "L", grip, (lower[0], lower[1] - .58 * release, lower[2]))
+    p["oarPitch"] = -degrees(angle) if paddle else 0
+    p["oarSweep"] = degrees(sweep) if paddle else 0
     p["splashAge"] = t - 26 if lotus else 0
     return p
 
@@ -149,11 +155,13 @@ def pose(stage):
     v, place = stage.v, stage.place
     leaf = v("lotus")
     place("Lotus", leaf, (v("drift"), 0, 0))
-    a, b = stage.grip("R"), stage.grip("L")
-    dx, dd, dz = (q - p for p, q in zip(a, b))
-    length = dist(a, b)
-    rx = degrees(asin(max(-1, min(1, -dd / length)))) if length else 0
-    ry = degrees(atan2(-dx, -dz)) if length else 0
+    a = stage.grip("R")
+    rx, ry = v("oarSweep"), v("oarPitch")
+    if v("paddle") == 1:
+        b = stage.grip("L")
+        dx, dd, dz = (q - p for p, q in zip(a, b))
+        rx = degrees(asin(max(-1, min(1, -dd / dist(a, b)))))
+        ry = degrees(atan2(-dx, -dz))
     place("Paddle", v("paddle"), a, (rx, ry, 0))
 
     age = v("splashAge")

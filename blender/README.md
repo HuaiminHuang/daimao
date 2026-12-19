@@ -39,13 +39,15 @@ done
 
 | 报告 | 检查范围 |
 |---|---|
-| `stage-check.json` | `check_stage` 复核 24 个姿势资产、投影和道具握点，测量咬草、喝药、吹号、枕爪和小鸭接触 |
+| `stage-check.json` | `check_stage` 复核 24 个姿势资产、投影和道具握点，测量咬草、喝药、吹号、枕爪和小鸭接触；`prop_clearance` 记录收桨与出桨、落壶和举伞时的净距 |
 | `ears-check.json` | `check_ears` 查 65 段耳根、耳尖轨迹，极值帧查耳网格自交和毛根贴合 |
 | `motion-check.json` | `validate` 以 60 Hz 查 65 段接缝、圆爪轨迹、支撑脚、足底高度和毛发数量 |
 | `contact-check.json` | `contacts` 确认没有可见袖子，查 65 段双爪间距及与地面、脸、头套、胸前的距离和脚部接触；`TAKES=Working,Walk` 可限定片段，会改写报告 |
 | `camera-check.json` | `check_shot` 按真实 `Portrait` 相机逐半帧投影长短摇草，查景深下的脸部净距、裁切、台沿与脚线，抽查 `Showcase` 镜头一致性及回正复位 |
 
-间距阈值不能排除所有穿插，仍需看连续画面和换片。单测绑定可在另一个空目录用 `PROBE=1` 运行 `build.py`，只生成 `Probe.blend`，再用 `check_rig.py` 检查。
+`prop_clearance` 在指定区间逐半帧采样，报告每段的 `[最小净距, 源码时标, 道具部件, 接近部位]`。`Row` 检查桨叶和嵌饰到左爪球面的距离；`Bloom`、`Parasol` 检查壶身、壶口和伞柄到脸及头套表面的有符号距离。三项都需大于 0.005 个场景单位。定位到 Blender 时间线时给源码时标加 1。短绒、采样间隔和未测部件仍需看连续画面和换片。
+
+单测绑定可在另一个空目录用 `PROBE=1` 运行 `build.py`，只生成 `Probe.blend`，再用 `check_rig.py` 检查。
 
 ### 导出与回看
 

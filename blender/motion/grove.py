@@ -59,9 +59,11 @@ def harvest(f):
 
 
 def _handle(f):
+    # Lower the rim while the paw is still outstretched. The head is
+    # already leaning over the sprout as the can comes back.
     return arc(f, (
         (7, -.64, .8, .93), (26, -.58, 1.33, 1.33), (39, -.45, 1.43, 1.54),
-        (67, -.48, 1.44, 1.48), (99, -.43, 1.43, 1.54), (119, -.64, 1.32, 1.25),
+        (67, -.48, 1.44, 1.48), (99, -.43, 1.43, 1.54), (119, -.64, 1.43, 1.25),
         (140, -.82, .97, .86),
     ))
 

@@ -88,6 +88,18 @@ class RiverTest(unittest.TestCase):
             self.assertTrue(any(t < f < t + 50 and h > 0.18 for f, h in spray))
             self.assertTrue(any(t < f < t + 45 for f in wake))
 
+    def test_blade_passes_the_released_paw_on_both_size_changes(self):
+        for f, s in self.samples("Row"):
+            size, origin, rot = s.bones["Paddle"]
+            if not 0 < size < 1:
+                continue
+            x, y, _ = map(math.radians, rot)
+            axis = (-math.sin(y) * math.cos(x), -math.sin(x), -math.cos(y) * math.cos(x))
+            # A .17-wide half-blade near its tip passes the lower grip.
+            for along, radius in ((1.29, .04), (1.52, .145), (1.79, .17), (1.92, 0)):
+                point = tuple(a + along * size * b for a, b in zip(origin, axis))
+                self.assertGreater(math.dist(point, s.grip("L")), .276 + size * radius, f)
+
     def test_duck_stays_assembled_during_entrance_and_exit(self):
         for _, s in self.samples("Duckling"):
             size, head, _ = s.bones["DuckHead"]

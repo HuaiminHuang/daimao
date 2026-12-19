@@ -106,3 +106,12 @@ class Garden(unittest.TestCase):
         self.assertGreater(self.sample("Bloom", 139).parts["Shoot"][0], .5)
         self.assertEqual(self.sample("Bloom", 139).parts["Daisy"][0], 0)
         self.assertGreater(self.sample("Bloom", 191).parts["Daisy"][0], .95)
+
+    def test_lower_can_in_front_of_the_cowl_before_pulling_it_back(self):
+        # At germination the cat leans over the pot. Allow for the back
+        # edge of the rolled rim, still visible as the can shrinks.
+        for tick in range(244, 257):
+            f = tick / 2
+            s = self.sample("Bloom", f)
+            size, (_, depth, _), _ = s.parts["GardenCan"]
+            self.assertGreater(depth - .157 * size, 1.14, f)

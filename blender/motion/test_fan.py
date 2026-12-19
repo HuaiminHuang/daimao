@@ -120,6 +120,17 @@ class FanTest(unittest.TestCase):
         self.assertGreater(b[2][0] - a[2][0], 350)
         self.assertGreater(fn(198)["nod"], 10)
 
+    def test_shaft_heel_stays_in_front_of_the_cowl_while_bracing(self):
+        for tick in range(84, 111):
+            f = tick / 2
+            s = self.sample("Parasol", f)
+            _, _, (_, pitch, yaw) = s.calls["Parasol.Stem"]
+            axis = -math.cos(math.radians(pitch)) * math.sin(math.radians(yaw))
+            # Reserve room for the end cap even as the head starts to
+            # recoil two frames after impact. Paw clearance alone misses it.
+            rear = s.v("stageDR") - .33 * axis - .056 * math.sqrt(1 - axis**2)
+            self.assertGreater(rear, 1.07 if f <= 53 else 1.03, f)
+
     def test_geometry_budget_and_closed_meshes(self):
         objects = []
 

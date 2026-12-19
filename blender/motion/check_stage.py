@@ -112,6 +112,57 @@ def check_projection():
                 raise AssertionError((name, "no perspective transition"))
 
 
+def prop_report():
+    """Check the moving ends of rigid props, including the handoffs."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    head = {scene.objects[n]: BVHTree.FromObject(scene.objects[n], dg) for n in ("Face", "Hood")}
+    report = {}
+    for name, items, start, end in (
+        ("Bloom", ("Pitcher", "Rolled rim", "Opening"), 100, 138),
+        ("Parasol", ("Handle", "Heel"), 24, 68),
+    ):
+        play(name, start)
+        parts = [scene.objects[n] for n in items]
+        clouds = {part: [v.co.copy() for v in part.evaluated_get(dg).data.vertices] for part in parts}
+        nearest = (float("inf"),)
+        for tick in range(2 * start, 2 * end + 1):
+            f = tick / 2
+            play(name, f)
+            for target, tree in head.items():
+                matrix = target.matrix_world
+                inv = matrix.inverted()
+                for part, points in clouds.items():
+                    if part.hide_render:
+                        continue
+                    transform = inv @ part.matrix_world
+                    for point in points:
+                        p = transform @ point
+                        q, normal, _, _ = tree.find_nearest(p)
+                        gap = (matrix @ p - matrix @ q).length
+                        if (p - q).dot(normal) < 0:
+                            gap = -gap
+                        nearest = min(nearest, (gap, f, part.name, target.name))
+        report[name] = nearest
+
+    play("Row", 50)
+    blades = {scene.objects[n]: BVHTree.FromObject(scene.objects[n], dg)
+              for n in ("Willow blade", "Blade inlay")}
+    nearest = (float("inf"),)
+    for tick in (*range(26, 61), *range(498, 541)):
+        f = tick / 2
+        play("Row", f)
+        paw = pos("Paw.L")
+        for blade, tree in blades.items():
+            if blade.hide_render:
+                continue
+            matrix = blade.matrix_world
+            q = tree.find_nearest(matrix.inverted() @ paw)[0]
+            nearest = min(nearest, ((matrix @ q - paw).length - .276, f, blade.name, "Paw.L"))
+    report["Row"] = nearest
+    assert all(.005 < gap[0] < 1 for gap in report.values()), ("prop clearance", report)
+    return report
+
+
 def support_report():
     faces = {n: BVHTree.FromObject(scene.objects[n], bpy.context.evaluated_depsgraph_get())
              for n in ("Face", "Hood")}
@@ -242,6 +293,7 @@ def check_pose_asset(name):
         assert max(abs(c) for row in (before[b.name] - b.matrix) for c in row) < .0001, (name, b.name)
 
 
+clearances = prop_report()
 assets = [a.name.removeprefix("Pose • ") for a in actions if a.name.startswith("Pose • ")]
 assert len(assets) == 24
 for name in assets:
@@ -250,6 +302,7 @@ check_reveals()
 check_sightlines()
 check_projection()
 report = check_closeups()
+report["prop_clearance"] = clearances
 duck = []
 for name, frames in (("Toss", (23, 45, 56, 96, 119)), ("Fumble", (23, 49, 56, 122, 149))):
     for f in frames:
