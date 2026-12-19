@@ -43,8 +43,6 @@ ENCODE = [
     "good",
     "-cpu-used",
     "3",
-    "-crf",
-    "15",
     "-b:v",
     "0",
     "-auto-alt-ref",
@@ -86,8 +84,9 @@ def inspect_sources(pngs, result):
     return planes
 
 
-def encode(path, pngs):
-    with subprocess.Popen([*FFMPEG, "-y", *ENCODE, path], stdin=subprocess.PIPE) as proc:
+def encode(path, pngs, *, lossless=False):
+    quality = ["-lossless", "1"] if lossless else ["-crf", "15"]
+    with subprocess.Popen([*FFMPEG, "-y", *ENCODE, *quality, path], stdin=subprocess.PIPE) as proc:
         for png in pngs:
             with Image.open(io.BytesIO(png)) as im:
                 # PNG and WebM use straight alpha. Pillow resamples RGBA in premultiplied
@@ -172,12 +171,18 @@ def export(name, count, previous, result):
     ):
         checked = verify(path, planes)
         if not checked["issues"]:
-            result.update(checked, reused=True, webm_sha256=previous["webm_sha256"])
+            result.update(checked, reused=True, lossless=previous.get("lossless") is True,
+                          webm_sha256=previous["webm_sha256"])
             return
     with tempfile.TemporaryDirectory(dir=path.parent) as scratch:
         temp = Path(scratch) / path.name
         encode(temp, pngs)
-        result.update(verify(temp, planes))
+        result.update(verify(temp, planes), lossless=False)
+        # VP9 quantisation can erase a faint droplet below a prop. Retry only
+        # that clip and require the same full-frame checks before replacing it.
+        if result["issues"] and all(i["code"] in ("footline", "alpha_mismatch") for i in result["issues"]):
+            encode(temp, pngs, lossless=True)
+            result.update(verify(temp, planes), lossless=True)
         if not result["issues"]:
             result["webm_sha256"] = hashlib.sha256(temp.read_bytes()).hexdigest()
             temp.replace(path)

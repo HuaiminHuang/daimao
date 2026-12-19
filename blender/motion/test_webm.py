@@ -84,6 +84,33 @@ class WebmTest(unittest.TestCase):
             for actual, expected in zip(im.getpixel((550, 250)), (240, 48, 32, 128)):
                 self.assertAlmostEqual(actual, expected, delta=8)
 
+    def test_faint_moving_droplet_preserves_the_bottom_of_the_picture(self):
+        manifest = {"fps": 30, "clips": [{"name": "Move", "frames": 24}]}
+        (self.root / "manifest.json").write_text(json.dumps(manifest))
+        with Image.open(self.folder / "0001.png") as base:
+            for i in range(24):
+                image = base.copy()
+                image.putpixel((541 + i % 3, 711), (200, 240, 255, 16 + i))
+                image.save(self.folder / f"{i + 1:04}.png")
+        clip = self.export("--takes", "Move")["Move"]
+        self.assertEqual(clip["issues"], [])
+        self.assertEqual(clip["decoded_frames"], 24)
+        for box in clip["decoded_boxes"]:
+            self.assertAlmostEqual(box[3], 712, delta=2)
+        self.assertTrue(self.export("--takes", "Move")["Move"]["reused"])
+
+    def test_retry_cannot_replace_good_movie_with_invisible_frames(self):
+        self.export("--takes", "Move")
+        before = self.target.read_bytes()
+        faint = Image.new("RGBA", (768, 768))
+        faint.paste((24, 85, 165, 1), (80, 80, 348, 520))
+        faint.save(self.folder / "0002.png")
+        clip = self.export("--takes", "Move", ok=False)["Move"]
+        self.assertTrue(clip.get("lossless"), "missing lossless retry")
+        self.assertIn((2, "alpha_mismatch"), [(i["frame"], i["code"]) for i in clip["issues"]])
+        self.assertNotIn("webm_sha256", clip)
+        self.assertEqual(self.target.read_bytes(), before)
+
     def test_resume_repair_and_source_change(self):
         self.export("--takes", "Move")
         self.assertFalse((self.root / "webm/Still.webm").exists())
