@@ -5,8 +5,9 @@ import { once } from 'node:events'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -116,7 +117,38 @@ async function fixture(profile, url, custom) {
   }
 }
 
-async function firstTurn(page, root, local, key, custom) {
+// The two views follow different clocks. Hold the provider at each checkpoint
+// until both have drawn the expected action for this turn.
+function companion(t, env, album) {
+  const probe = fileURLToPath(new URL('./dsh_companion.py', import.meta.url))
+  const child = spawn('xvfb-run', [
+    '-a', '-s', '-screen 0 1280x960x24 -nolisten tcp',
+    'dbus-run-session', '--', 'python3', '-IB', probe, album, join(homedir(), '.local/share/daimao/gtk'),
+  ], { cwd: env.HOME, env, stdio: ['pipe', 'pipe', 'pipe'] })
+  const closed = once(child, 'close')
+  const painted = []
+  let errors = ''
+  child.stderr.setEncoding('utf8').on('data', text => { errors = (errors + text).slice(-800) })
+  createInterface({ input: child.stdout }).on('line', line => painted.push(line))
+  return {
+    async expect(serial, clip, label) {
+      const target = JSON.stringify([serial, clip, label])
+      try {
+        await t.waitFor(() => assert.ok(painted.includes(target) || child.exitCode !== null), { timeout: 7000 })
+      } catch {
+        throw new Error(`GTK missed ${target}: ${painted.join(', ')}`)
+      }
+      assert.ok(painted.includes(target), `GTK stopped: ${cleaned(errors)}`)
+      painted.splice(0, painted.indexOf(target) + 1)
+    },
+    async close() {
+      child.stdin.end()
+      assert.deepEqual(await closed, [0, null], cleaned(errors))
+    },
+  }
+}
+
+async function firstTurn(page, root, local, key, custom, gtk) {
   const workspace = join(root, 'workspace')
   await mkdir(workspace)
   const input = page.locator('[data-composer-input][contenteditable="true"]').first()
@@ -131,10 +163,13 @@ async function firstTurn(page, root, local, key, custom) {
   }
   await page.getByRole('dialog').first().waitFor({ state: 'hidden' })
   if (custom) await page.getByText('Local Chat', { exact: true }).first().waitFor()
+  await gtk?.expect(0, 'Idle', '')
   await input.fill('Offline test')
   await input.press('Enter')
   const pet = async (clip, state = clip.toLowerCase()) => {
     await page.locator(`canvas[data-daimao="${state}"][data-clip="${clip}"]`).waitFor({ state: 'visible' })
+    const labels = { thinking: '处理中', working: '正在执行', waiting: '等待回答', done: '本轮已完成' }
+    await gtk?.expect(1, clip, state === 'idle' ? '' : `DSH · ${labels[state]}`)
     if (process.env.DAIMAO_UI_PROOF) {
       await page.screenshot({ path: join(process.env.DAIMAO_UI_PROOF, `${key}-${clip.toLowerCase()}.png`) })
     }
@@ -178,6 +213,7 @@ for (const [key, bin, custom] of [
     const root = await mkdtemp(join(tmpdir(), 'dm-ui-'))
     t.after(() => rm(root, { recursive: true, force: true }))
     const local = await provider(t, custom)
+    const album = process.env.DAIMAO_DSH_GTK_ALBUM && resolve(process.env.DAIMAO_DSH_GTK_ALBUM)
     const env = {
       PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, HOME: root, LANG: 'C.UTF-8',
       DSH_HOME: join(root, '.dsh'), DSH_AGENTS_HOME: join(root, '.agents'), TMPDIR: root,
@@ -189,7 +225,9 @@ for (const [key, bin, custom] of [
     await writeFile(join(root, '.config/user-dirs.dirs'), 'XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
     await fixture(join(env.DSH_HOME, 'profiles/web'), local.url, custom)
     for (const target of ['dsh', 'dsh-ui']) {
-      await promisify(execFile)(command, ['install', target], { cwd: root, env })
+      const args = ['install', target]
+      if (album) args.push('--assets', album)
+      await promisify(execFile)(command, args, { cwd: root, env })
     }
     const child = spawn(command, ['dsh-web', '--cli', cli, '--no-open'], {
       cwd: root, env: custom ? env : { ...env, DEEPSEEK_API_KEY: 'fixture', DEEPSEEK_BASE_URL: local.url },
@@ -242,7 +280,13 @@ for (const [key, bin, custom] of [
             && getComputedStyle(c).pointerEvents === 'none'
             && document.elementFromPoint(rect.x+rect.width/2, rect.y+rect.height/2) !== c
         }, stamp)
-        await firstTurn(page, root, local, label, custom)
+        const gtk = album ? companion(t, env, album) : null
+        try {
+          await firstTurn(page, root, local, label, custom, gtk)
+        } finally {
+          await gtk?.close()
+        }
+        if (gtk) t.diagnostic('Web and GTK: Idle → Thinking → Working → Groove → Waiting → Thinking → Done → Idle')
         assert.deepEqual(errors, [])
       } catch (error) {
         t.diagnostic(`Plugin fetched: ${fetched}, page errors: ${JSON.stringify(errors)}, local requests: ${local.pending.length}`)

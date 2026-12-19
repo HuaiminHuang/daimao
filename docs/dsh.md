@@ -70,3 +70,21 @@ DSH_CLI_MODULES=/path/to/cli/node_modules node --test tests/dsh-web.test.mjs
 - `tests/dsh-client.test.mjs`：Web 使用上面的源码或 CLI 入口，另需 `DAIMAO_UI_MODULES`（含 Playwright 的 `node_modules`）和 `DAIMAO_UI_CHROMIUM`（Chromium 可执行文件）。还覆盖安装包的自定义模型配置。
 - `tests/test_dsh_desktop_host.py`：通过 `DAIMAO_DSH_DESKTOP_ROOT` 指向准备好的 Linux 构建，`DAIMAO_DSH_DESKTOP_GUI=1` 启用 Electron 场景，同时核对观察器输出的会话、轮次、事件和序号。
 - `tests/dsh.test.mjs`、`tests/test_state.py` 覆盖问答分类、审批、并发、乱序和会话恢复；`tests/test_dsh.py`、`tests/test_dsh_entry.py` 覆盖安装撤销和偏好保护。未提供可选宿主环境时，跳过的测试不计入验收。
+
+### 同一轮同时看 Web 和独立桌宠
+
+在 Web 客户端测试上加 `DAIMAO_DSH_GTK_ALBUM`，指向同一版的完整 PNG、清单与 `dsh-ui/animation.webp`。还需[桌宠依赖](desktop.md#运行独立桌宠)、`xvfb-run`、`xauth` 和 `dbus-run-session`。例如：
+
+```sh
+DSH_CLI_MODULES=/path/to/cli/node_modules \
+DAIMAO_UI_MODULES=/path/to/web/node_modules \
+DAIMAO_UI_CHROMIUM=/path/to/chrome \
+DAIMAO_DSH_GTK_ALBUM=/path/to/v0.5 \
+  node --test tests/dsh-client.test.mjs
+```
+
+Web 客户端加载窗口内 UI 和观察器。测试在同一个临时运行目录启动[独立桌宠](../tests/dsh_companion.py)，使用私有 Xvfb 和 D-Bus。宿主发起一轮，测试只在网页输入和回答。独立桌宠的任务信号全部来自观察器。每一步都等两个窗口分别出现对应动作：
+
+`待机 → 处理 → 踏步 → 变奏 → 等待回答 → 恢复处理 → 完成 → 待机`。
+
+Web 检查可见画布及当前动作；GTK 从 `after-paint` 记录轮次、动作和标签，区分「等待回答」与「需要确认」。第二次处理必须出现在回答之后。两个窗口有各自的刷新时钟，测试不要求逐帧同步。若缺少指定的素材或 GTK 依赖，已启用的这项检查会报错；只测 Web 时省略 `DAIMAO_DSH_GTK_ALBUM`。
