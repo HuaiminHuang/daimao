@@ -1,5 +1,7 @@
 # 参与呆猫开发
 
+开始前先看[设计边界](design.md)。新接入一个助手时，请先读[适配器接入指南](adapters.md)和[本机事件协议](protocol.md)。
+
 ## 提交与合并
 
 采用 [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow)：从最新 `main` 创建短分支，如 `fix/session-timeout`，一个分支和 PR 只解决一个问题。提交和 PR 标题采用[约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)：`类型(可选范围): 中文摘要`，例如 `fix(session): 解除绑定后恢复独立模式`。常用类型有 `feat`、`fix`、`docs`、`test`、`ci`。

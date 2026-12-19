@@ -1,0 +1,78 @@
+#!/usr/bin/env -S python3 -IB
+"""Run synthetic v1 packets through the Linux receiver without a desktop."""
+
+import argparse
+import json
+import os
+import socket
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from daimao.assets import Album  # noqa: E402
+from daimao.listener import Listener  # noqa: E402
+from daimao.motion import FPS, Director  # noqa: E402
+from daimao.state import Tracker  # noqa: E402
+
+
+def deliver(listener, packet):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(1)
+        client.connect(str(listener.path))
+        client.sendall(json.dumps(packet).encode() + b"\n")
+    received = listener.drain()
+    if received != [packet]:
+        raise RuntimeError("expected exactly one matching v1 packet")
+    return received[0]
+
+
+def scenario(source):
+    # step, session, event, call ID, number of simulated frames
+    yield "bound", None, None, None, 1
+    yield "first", "A", "tool_end", "old", 1
+    yield "owner", "A", "start", None, FPS
+    yield "contender", "B", "start", None, 1
+    yield "short", "A", "tool_start", "short", 3
+    yield "returned", "A", "tool_end", "short", FPS
+    yield "long", "A", "tool_start", "long", 2 * FPS
+    yield "settle", "A", "tool_end", "long", FPS
+    yield "end", "A", "completed" if source == "dsh" else "stopping", None, 2 * FPS
+    yield "takeover", "B", "thinking", None, FPS
+
+
+def run(source, listener):
+    tracker = Tracker(source)
+    director = Director(Album(ROOT / "blender/motion").lengths, 0)
+    tick = 0
+    for seq, (step, session, event, call, frames) in enumerate(scenario(source)):
+        if event:
+            packet = dict(source=source, session=session, turn="1", event=event)
+            if call:
+                packet["id"] = call
+            if source == "dsh":
+                packet["seq"] = seq
+            tracker.feed(deliver(listener, packet), tick / FPS)
+        clips = []
+        for _ in range(frames):
+            now = tick / FPS
+            view = tracker.view(now)
+            clip = director.advance(view, now).clip
+            if not clips or clips[-1] != clip:
+                clips.append(clip)
+            tick += 1
+        print(json.dumps(dict(source=source, step=step, session=session, event=event,
+                              connected=view.connected, serial=view.serial, state=view.state, clips=clips)))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", choices=("codex", "dsh"))
+    args = parser.parse_args()
+    # Ignore inherited TMPDIR and runtime paths, even when a real desktop is running.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="daimao-demo-") as runtime:
+        os.environ["XDG_RUNTIME_DIR"] = runtime
+        with Listener() as receiver:
+            run(args.source, receiver)
