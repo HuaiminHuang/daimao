@@ -152,14 +152,16 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
       return true
     }
     window.trace = []
+    window.cells = new Set()
     CanvasRenderingContext2D.prototype.drawImage = function (...args) {
       draw.apply(this, args)
       if (!this.canvas.matches('canvas[data-daimao]')) return
-      if (window.fast && this.canvas.dataset.clip !== 'FoxtailIdle') return
       const now = performance.now()
       const compare = () => {
+        // Reduced motion may redraw within this task. Read frame and pixels together.
         const { clip, frame } = this.canvas.dataset
         const i = start[clip] + Number(frame) - 1
+        if (window.fast && clip !== 'FoxtailIdle' && cells.has(i)) return
         ctx.clearRect(0, 0, 128, 156)
         draw.call(ctx, reference, i%32*128, Math.floor(i/32)*156, 128, 156, 0, 0, 128, 156)
         const pixels = words(ctx)
@@ -168,6 +170,7 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
         trace.push({ clip, frame: Number(frame), now, different,
           opaque: actual.filter(v => v >= 0xff000000).length,
           matches: Number.isInteger(i) && different === 0 })
+        cells.add(i)
       }
       if (window.fast) compare()
       else queueMicrotask(compare)
@@ -334,6 +337,26 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
     ...Array.from({ length: lengths[variation] - 1 }, (_, j) => `${variation}:${j + 2}`),
     ...Array.from({ length: 60 }, (_, j) => `Done:${j + 1}`), 'Idle:1',
   ])
+  // The real-time run stops during Groove. Stop on the other foot here:
+  // request a question at Working:6, finish the half-step and land before waiting.
+  const film = (...takes) => takes.flatMap(([name, count]) =>
+    Array.from({ length: count }, (_, i) => `${name}:${i + 1}`))
+  const take = async (state, expected) => {
+    await show({ remount: 2, turn: 8, running: true, ...state })
+    const frames = await page.evaluate(n => Array.from({ length: n }, () => step()), expected.length)
+    assert.deepEqual(frames, expected)
+  }
+  await take({}, film(['ThinkingIn', 18], ['Thinking', 75]))
+  await take({ tool: true }, film(['ThinkingOut', 14], ['WorkIn', 8], ['Working', 6]))
+  await take({ tool: true, waiting: true }, [
+    ...film(['Working', 16]).slice(6),
+    ...film(['WorkLand', 8], ['WaitingIn', 15], ['Waiting', 75]),
+  ])
+  await take({ running: false, reason: 'error' }, film(['WaitingOut', 13], ['Error', 70], ['Idle', 1]))
+  const painted = await page.evaluate(() => [...cells].sort((a, b) => a - b))
+  assert.deepEqual(painted, Array.from({ length: 776 + lengths.FoxtailIdle }, (_, i) => i))
+  assert.deepEqual(await page.evaluate(() => trace.filter(s => !s.matches || !s.opaque).slice(0, 3)), [])
+  t.diagnostic(`${painted.length} cells checked against the atlas`)
   // Never transfer an unplayed result to another turn or session.
   for (const next of [{ turn: 3 }, { sessionId: 'b', turn: 2 }]) {
     await show({ remount: 2, turn: 2, running: true })
