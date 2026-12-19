@@ -1,0 +1,225 @@
+"""In-memory projection of local assistant events. All times are monotonic seconds."""
+
+from dataclasses import dataclass, field
+
+_PAIRS = {
+    f"{family}_{phase}": family
+    for family in ("tool", "approval", "question")
+    for phase in ("start", "end")
+}
+_COMMON = {"start", "thinking", "tool_start", "tool_end", "interrupted", "unknown", "session_end"}
+_EVENTS = {
+    "codex": _COMMON | {"permission", "stopping"},
+    "dsh": _COMMON | _PAIRS.keys() | {"completed", "error"},
+}
+_TERMINAL = {
+    "completed": "done",
+    "error": "error",
+    "unknown": "unknown",
+    "interrupted": "interrupted",
+    "session_end": "unknown",
+}
+_LABELS = {
+    "idle": "",
+    "thinking": "处理中",
+    "working": "正在执行",
+    "waiting": "需要确认",
+    "permission": "可能需要确认",
+    "stopping": "收尾中，结果未知",
+    "done": "本轮已完成",
+    "error": "本轮出错",
+    "interrupted": "已中断",
+    "unknown": "状态未知",
+}
+_HOLD = 2.5
+_HINT = 5.0
+_STALE = 300.0
+
+
+def _valid(packet, source):
+    if not isinstance(packet, dict) or packet.get("source") != source:
+        return False
+    event = packet.get("event")
+    if not isinstance(event, str) or event not in _EVENTS[source]:
+        return False
+    identifiers = {"session"}
+    if event != "session_end" or "turn" in packet:
+        identifiers.add("turn")
+    if event in _PAIRS:
+        identifiers.add("id")
+    keys = identifiers | {"source", "event"}
+    if source == "dsh":
+        keys.add("seq")
+        if type(packet.get("seq")) is not int or packet["seq"] < 0:
+            return False
+    return packet.keys() == keys and all(
+        isinstance(packet[k], str) and 0 < len(packet[k]) <= 256 for k in identifiers
+    )
+
+
+@dataclass
+class _Calls:
+    active: dict[str, int] = field(default_factory=dict)
+    ended: set[str] = field(default_factory=set)
+
+    def update(self, event, key, seq):
+        if key in self.ended:
+            return False
+        if event.endswith("_end"):
+            # An end arriving first must also suppress the delayed start.
+            self.ended.add(key)
+            self.active.pop(key, None)
+        elif key in self.active:
+            return False
+        else:
+            self.active[key] = seq
+        return True
+
+
+def _remember(history, key, value):
+    """Bound replay history for a long-running desktop process."""
+    history.pop(key, None)
+    history[key] = value
+    if len(history) > 1024:
+        del history[next(iter(history))]
+
+
+@dataclass(frozen=True, slots=True)
+class View:
+    state: str
+    label: str
+    serial: int
+    connected: bool
+
+
+class Tracker:
+    """Feed and sample on one event loop, using the same monotonic clock."""
+
+    def __init__(self, source: str = "standalone"):
+        self._serial = 0
+        self.bind(source)
+
+    def bind(self, source: str):
+        if source not in ("standalone", "codex", "dsh"):
+            raise ValueError("unsupported source")
+        self._source = source
+        self._connected = False
+        self._seq = {}
+        self._closed = {}
+        self._reset()
+        self._result = "idle"
+        self._until = 0.0
+
+    def _reset(self):
+        self._key = None
+        self._seen = {}
+        self._calls = {family: _Calls() for family in ("tool", "approval", "question")}
+        self._hint_until = None
+        self._stopping = False
+
+    def _finish(self, result, now):
+        _remember(self._closed, self._key, True)
+        self._reset()
+        self._result = result
+        self._until = now + _HOLD
+
+    def _expire(self, now):
+        if self._key and now >= self._last + _STALE:
+            # Anchor expiry to the signal, even after a long GUI suspension.
+            self._finish("idle" if self._stopping else "unknown", self._last + _STALE)
+
+    def feed(self, event: dict, now: float):
+        if self._source == "standalone" or not _valid(event, self._source):
+            return
+        self._connected = True
+        self._expire(now)
+        session = event["session"]
+        kind = event["event"]
+        key = (session, event.get("turn"))
+        calls = self._calls[_PAIRS[kind]] if kind in _PAIRS else None
+        seq = event.get("seq", -1)
+        if self._source == "dsh":
+            latest = self._seq.get(session, -1)
+            # Disposal isn't written to DSH's event log. Its synthetic
+            # sequence may be reused by the next turn after a resume.
+            if kind == "session_end" and "turn" not in event:
+                if seq > latest and self._key and self._key[0] == session:
+                    self._finish("unknown", now)
+                return
+            if seq <= latest:
+                # Independent ends may cross in transit. Only fill a gap for
+                # an already open call whose start predates that gap.
+                if (
+                    key != self._key
+                    or calls is None
+                    or not kind.endswith("_end")
+                    or seq in self._seen
+                    or latest - seq >= 1024
+                    or calls.active.get(event["id"], seq) >= seq
+                ):
+                    return
+            else:
+                _remember(self._seq, session, seq)
+            # Sequence numbers belong to the session, including packets
+            # ignored below for referring to a different turn.
+            if self._key and self._key[0] == session:
+                _remember(self._seen, seq, True)
+
+        if kind == "session_end" and "turn" not in event:
+            if self._key and self._key[0] == session:
+                self._finish("unknown", now)
+            return
+
+        if key in self._closed:
+            return
+        if key != self._key:
+            if kind in _TERMINAL:
+                _remember(self._closed, key, True)
+                return
+            if kind not in ("start", "thinking"):
+                return
+            if self._key:
+                # A fresh submission can replace a missing end in this session.
+                if not self._stopping and (session != self._key[0] or kind != "start"):
+                    return
+                self._finish("idle", now)
+            self._key = key
+            self._serial += 1
+        elif kind == "start":
+            return
+
+        if kind in _TERMINAL:
+            self._finish(_TERMINAL[kind], now)
+            return
+        if calls is not None:
+            if not calls.update(kind, event["id"], seq):
+                return
+            if self._stopping and kind == "tool_end":
+                return
+        if kind == "stopping":
+            if self._stopping:
+                return
+            tools = self._calls["tool"]
+            tools.ended.update(tools.active)
+            tools.active.clear()
+        self._stopping = kind == "stopping"
+        self._hint_until = now + _HINT if kind == "permission" else None
+        self._last = now
+
+    def view(self, now: float) -> View:
+        self._expire(now)
+        if not self._key:
+            state = self._result if now < self._until else "idle"
+        elif self._stopping:
+            state = "stopping" if now < self._last + _HOLD else "idle"
+        elif self._calls["approval"].active:
+            state = "waiting"
+        elif self._calls["question"].active:
+            return View("waiting", "等待回答", self._serial, self._connected)
+        elif self._hint_until is not None and now < self._hint_until:
+            state = "permission"
+        elif self._calls["tool"].active:
+            state = "working"
+        else:
+            state = "thinking"
+        return View(state, _LABELS[state], self._serial, self._connected)

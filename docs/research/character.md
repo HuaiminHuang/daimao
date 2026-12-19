@@ -13,6 +13,14 @@
 | 《世界》同款移植，明确 | [Nexus #6539：KIT T - Artian Palico Armor](https://www.nexusmods.com/monsterhunterworld/mods/6539)，2023-03-08，创作者栏为 `asdasdasdasd`，上传者为 `gatomiau`。简介明确用《崛起》的 Kit T 替换《世界》Artian 随从套装。可确认外观替换；仅凭简介无法断言舞步也从《崛起》移植。 |
 | 排除 Tsukino | [Capcom 联动介绍及配图](https://www.monsterhunter.com/rise/us/topics/collabo-mhst2/)指向《怪物猎人物语 2》的 Tsukino；[官方任务表](https://www.monsterhunter.com/rise/us/topics/event-quest/)列明 **Bird Wyverns of Ruin?** 奖励为制作 **Tsukino Costume** 的材料。这是另一套随从外观。 |
 
+## 帽口与耳根
+
+对照 Capcom 的[站姿](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2167453/ss_073cc62744a34bc81a5fe2b33768ab8134a5b0c3.1920x1080.jpg?t=1696398597)、[脸部近景](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2167453/ss_ac3f290ef8c163360b8cd7ec6a305d0884d36364.1920x1080.jpg?t=1696398597)、[斜侧](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2167453/ss_86663090a68d43ccdc0c204b663b7f4c17d56337.1920x1080.jpg?t=1696398597)和[背面](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2167453/ss_13b053ce94bc9459854efd915f93b5b3a0cfd338.1920x1080.jpg?t=1696398597)：奶油色脸盘周围有细窄的蓝色帽沿，下巴附近最明显。外侧脸颊顺着头套向后收，耳根的暗部逐渐过渡到额头。两耳间留一小段圆顶。
+
+《世界》[MOD #6539 的装备界面](https://staticdelivery.nexusmods.com/mods/2531/images/6539/6539-1678319760-1882952550.png)能看到耳根处的斜向明暗分界，左脸旁也有一块偏亮的蓝色。对照作者注明使用该 MOD 的[唱跳视频](https://www.bilibili.com/video/BV1AM411T7fY/)，不同场景的分界清晰度会变。截图只能说明外观。原版和 MOD 的布线、网格是否焊接、法线和材质设置均未从源文件核实。
+
+[本地 V0.2](../../blender/README.md#v02-造型候选)以《崛起》的过渡为准。头套、双耳和脸盘分别建模；帽口与脸颊共用连续曲面。耳根贴合头套，耳尖保留单独控制。评审时先关掉短绒，在相同灯光下对比正面与斜侧，再检查绒毛叠加后的效果。
+
 ## 从作者投稿追到动作
 
 以下视频依据作者标题、简介和合集目录定位；观察建议是给桌宠设计用的，不是对原片逐帧复述。

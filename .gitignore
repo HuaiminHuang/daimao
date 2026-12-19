@@ -2,3 +2,28 @@
 /review-local/
 # 公开协作在 GitHub Issues，保留迁移前的本地快照。
 /.scratch/
+# 本地角色母版、参考资源、生成文件及隔离的 Blender / MCP 环境
+/tiki-pet-2.0/
+/blender/local/
+/.local-blender/
+/.opencode/skills/blender-*/
+/.opencode/blender-skills-LICENSE
+/.opencode/opencode.jsonc
+# 本地账号、环境和客户端配置。保留 adapters/ 内的公开插件补丁。
+.env
+.env.*
+!.env.example
+.credentials.yaml
+.credentials.yml
+.codex/
+.dsh/
+.config/gh/
+*.blend
+*.blend[0-9]*
+*.blend@
+node_modules/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/

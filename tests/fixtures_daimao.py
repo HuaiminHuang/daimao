@@ -1,0 +1,55 @@
+"""Tiny synthetic album, using the same frame numbers and canvas as Blender."""
+
+import json
+import os
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+from test_motion import LENGTHS
+
+
+def dsh_sheet(root: Path, missing=-1):
+    path = root / "dsh-ui/animation.webp"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image = Image.new("RGBA", (4096, 4056))
+    for i in range(832):
+        if i != missing:
+            x, y = i % 32 * 128 + 12, i // 32 * 156 + 10
+            image.paste((45, i % 251, 180, 255), (x, y, x + 104, y + 136))
+    image.save(path, lossless=True, method=0)
+    return path
+
+
+def atlas(root: Path):
+    directory = root / "codex/daimao"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "pet.json").write_text(json.dumps({
+        "id": "daimao", "displayName": "呆猫", "spritesheetPath": "spritesheet.webp",
+    }))
+    image = Image.new("RGBA", (1536, 1872))
+    for row, count in enumerate((6, 8, 8, 4, 5, 8, 6, 6, 6)):
+        for col in range(count):
+            x, y = col * 192 + 48, row * 208 + 40
+            image.paste((55, 60 + col * 12, 180 + row, 255), (x, y, x + 96, y + 140))
+    path = directory / "spritesheet.webp"
+    image.save(path, lossless=True)
+    return path
+
+
+def album(root: Path):
+    root.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for i, (clip, count) in enumerate(LENGTHS.items()):
+        entries.append({"name": clip, "frames": count})
+        folder = root / "frames" / clip
+        folder.mkdir(parents=True)
+        image = Image.new("RGBA", (768, 768))
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((200, 160, 567, 699), (80, 70, 140 + i * 3, 255))
+        draw.rectangle((220, 380, 280, 460), (0, 0, 0, 0))
+        first = folder / "0001.png"
+        image.save(first)
+        for n in range(2, count + 1):
+            os.link(first, folder / f"{n:04}.png")
+    (root / "manifest.json").write_text(json.dumps({"fps": 30, "clips": entries}))
+    return root

@@ -1,0 +1,240 @@
+"""Choose complete poses at 30 fps. The label is always read directly from Tracker."""
+
+from dataclasses import dataclass
+from random import choice, uniform
+
+from .state import View
+
+FPS = 30
+SHOWS = {
+    "Pet": "摸摸头",
+    "Caught": "偷看被发现",
+    "Wave": "挥爪",
+    "Look": "追空气",
+    "Listen": "侧耳听",
+    "Rub": "揉眼睛",
+    "FoxtailIdle": "举起狗尾巴草",
+    "Peekaboo": "躲猫猫",
+    "Dance": "摇摆舞",
+    "Foxtail": "摇狗尾巴草",
+    "Flutter": "追蝴蝶",
+    "Walk": "原地踏步",
+    "Side": "小跑 · 回头偷看",
+    "Drum": "太鼓加油",
+    "Gong": "敲锣吓一跳",
+    "Shades": "推墨镜",
+    "Ten": "给你十分",
+    "Clear": "击掌结算",
+    "Photo": "赶上合照",
+    "Bow": "鞠个躬",
+    "Sleep": "打个盹",
+}
+_ENTER = {
+    "Thinking": "ThinkingIn",
+    "Waiting": "WaitingIn",
+    "Working": "WorkIn",
+    "Drag": "DragIn",
+    "Sleep": "SleepIn",
+}
+_LEAVE = {key: value[:-2] + "Out" for key, value in _ENTER.items()}
+_LOOP = {clip: state for state, clip in _ENTER.items()}
+_PROFILE = ("SideIn", "SideRun", "SideRun", "SideLook", "SideOut")
+_QUIET = ("Listen", "Rub", "Caught", "Wave", "FoxtailIdle")
+CLIPS = (
+    set(SHOWS) - {"Side"}
+    | set(_PROFILE)
+    | set(_LOOP)
+    | set(_ENTER)
+    | set(_LEAVE.values())
+    | {"Idle", "Done", "Error", "Groove", "WorkLand"}
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    clip: str
+    number: int
+
+
+def entry(goal):
+    return _ENTER.get(goal, goal)
+
+
+def next_pose(clip, f, length, goal):
+    """One 30 Hz step, zero-based. None means the next pose can start at Lean.
+
+    The DSH installer also uses this to build a transition table. Never advance
+    two frames through a landing, an entrance or an exit to catch up with text.
+    """
+    i = f + 1
+    if clip == "Idle":
+        if goal == clip:
+            return clip, i % length
+        # Settle the nearer breath; finish any blink already in progress.
+        if 46 <= f < 54:
+            return clip, i
+        target = min((0, 71.25, length), key=lambda x: abs(x - f))
+        if abs(target - f) <= 8:
+            return None
+        i = f + (4 if target > f else -4)
+        return clip, 46 if f < 46 < i else i
+    if clip in ("Working", "Groove"):
+        if goal != "Working" and i in (16, length):
+            return ("WorkLand" if clip == "Working" and i == 16 else "WorkOut"), 0
+        return (clip, i) if i < length else ("Working", 0)
+    if clip in _LEAVE:
+        if goal == clip:
+            return clip, i % length
+        if clip == "Drag":
+            # The pendulum crosses its rest pose twice.
+            if i not in (length // 2, length):
+                return clip, i
+        elif min(f, length - f) > 5:
+            # Shorten only the quiet part of the hold. Don't snap from a deep
+            # head tilt or a full inhale straight to the first exit pose.
+            return clip, f + (3 if f >= length // 2 else -3)
+        return _LEAVE[clip], 0
+    if i < length:
+        return clip, i
+    if clip in _LOOP:
+        hold = _LOOP[clip]
+        return (hold if goal == hold else _LEAVE[hold]), 0
+    return None
+
+
+class Director:
+    def __init__(self, lengths: dict[str, int], now: float):
+        self.lengths = lengths
+        self.dragging = False
+        self.reset(now)
+
+    def reset(self, now):
+        self._clip = "Idle"
+        self._index = 0
+        self._clock = now
+        self._fraction = 0.0
+        self.rebind(now)
+
+    def rebind(self, now):
+        """Forget the previous assistant, preserving the pose already on screen."""
+        self._manual = None
+        # Finish the current side shot, then take SideOut at its next splice.
+        self._profile = len(_PROFILE) - 2 if self._clip in _PROFILE[:-1] else 0
+        self._serial = None
+        self._pending_result = None
+        self._finished = None
+        self._work_since = None
+        self._laps = 0
+        self._sleep = False
+        self._recent = ()
+        self._next_idle = now + uniform(22, 42)
+
+    def request(self, name):
+        if name not in SHOWS:
+            raise ValueError(f"unknown performance: {name}")
+        self._pending_result = None
+        self._sleep = name == "Sleep"
+        self._manual = None if self._sleep else name
+
+    def drag(self, active):
+        self.dragging = active
+        if active:
+            self._pending_result = None
+            self._sleep = False
+            self._manual = None
+
+    def _goal(self, view, now):
+        new_turn = self._serial != view.serial
+        self._serial = view.serial
+        if new_turn or view.state != "working":
+            self._work_since = None
+        if new_turn or view.state != "idle":
+            self._pending_result = None
+        if view.state != "idle" or self.dragging:
+            self._sleep = False
+            self._manual = None
+            self._next_idle = None
+        if self.dragging:
+            return "Drag"
+        if view.state == "working":
+            if self._work_since is None:
+                self._work_since = now
+            # The status text already changed; spare a short command a wind-up.
+            if now - self._work_since >= 0.18 or self._clip in ("WorkIn", "Working", "Groove"):
+                return "Working"
+            return "Thinking" if self._clip in ("Thinking", "ThinkingIn") else "Idle"
+        if view.state == "thinking":
+            return "Thinking"
+        if view.state == "waiting":
+            return "Waiting"
+        if view.state in ("done", "error") and self._finished != view.serial:
+            # The label may fade before a long shot or wake-up reaches Lean.
+            self._pending_result = (
+                "Error"
+                if view.state == "error"
+                else ("Done", "Clear", "Done", "Photo")[(view.serial - 1) % 4]
+            )
+        if self._pending_result:
+            return self._pending_result
+        if self._sleep:
+            return "Sleep"
+        if view.state == "idle" and self._clip == "Idle" and not self._manual:
+            if self._next_idle is None:
+                self._next_idle = now + uniform(22, 42)
+            # Wait up to another 79 frames for a natural breath, without
+            # accelerating the idle or queuing a show behind a new task.
+            if now >= self._next_idle and self._index in (70, 149):
+                return choice([name for name in _QUIET if name not in self._recent])
+        return self._manual or "Idle"
+
+    def _start(self, clip):
+        self._clip = clip
+        self._index = 0
+
+    def _neutral(self, goal, view):
+        self._next_idle = None
+        if goal in _QUIET:
+            self._recent = (*self._recent[-1:], goal)
+        if goal == self._manual:
+            self._manual = None
+        if goal == "Side":
+            self._profile = 0
+            self._start(_PROFILE[0])
+        else:
+            if goal == self._pending_result:
+                self._finished = view.serial
+                self._pending_result = None
+            self._start(entry(goal))
+
+    def _step(self, goal, view):
+        clip = self._clip
+        pose = next_pose(clip, self._index, self.lengths[clip], goal)
+        if pose is not None:
+            if pose == ("Working", 0):
+                self._laps = self._laps + 1 if clip == "Working" else 0
+                if self._laps == 2:
+                    pose = ("Groove", 0)
+            self._clip, self._index = pose
+        elif clip in _PROFILE[:-1]:
+            urgent = self.dragging or view.state != "idle" or self._pending_result is not None
+            self._profile = len(_PROFILE) - 1 if urgent else self._profile + 1
+            self._start(_PROFILE[self._profile])
+        else:
+            self._neutral(goal, view)
+
+    def advance(self, view: View, now: float) -> Frame:
+        elapsed = max(0.0, now - self._clock)
+        self._clock = now
+        # A whole idle cycle without a refresh breaks continuity with the cue.
+        if elapsed * FPS >= self.lengths["Idle"]:
+            self._pending_result = None
+        # Preserve normal clock jitter. After a stall resume from the visible
+        # pose instead of skipping the intermediate frames in a single paint.
+        self._fraction += elapsed * FPS
+        goal = self._goal(view, now)
+        if self._fraction >= 1 - 1e-7:
+            self._fraction = self._fraction - 1 if self._fraction < 2 else 0.0
+            self._step(goal, view)
+        elif self._clip == "Idle" and goal != "Idle" and self._index == 0:
+            self._neutral(goal, view)
+        return Frame(self._clip, self._index + 1)

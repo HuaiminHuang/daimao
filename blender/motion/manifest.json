@@ -1,0 +1,316 @@
+{
+  "fps": 30,
+  "clips": [
+    {
+      "name": "Idle",
+      "kind": "loop",
+      "frames": 150,
+      "file": "webm/Idle.webm"
+    },
+    {
+      "name": "Listen",
+      "kind": "once",
+      "frames": 54,
+      "file": "webm/Listen.webm"
+    },
+    {
+      "name": "FoxtailIdle",
+      "kind": "once",
+      "frames": 56,
+      "file": "webm/FoxtailIdle.webm"
+    },
+    {
+      "name": "Look",
+      "kind": "once",
+      "frames": 78,
+      "file": "webm/Look.webm"
+    },
+    {
+      "name": "Rub",
+      "kind": "once",
+      "frames": 66,
+      "file": "webm/Rub.webm"
+    },
+    {
+      "name": "Peekaboo",
+      "kind": "once",
+      "frames": 78,
+      "file": "webm/Peekaboo.webm"
+    },
+    {
+      "name": "ThinkingIn",
+      "kind": "enter",
+      "frames": 18,
+      "file": "webm/ThinkingIn.webm"
+    },
+    {
+      "name": "Thinking",
+      "kind": "hold",
+      "frames": 75,
+      "file": "webm/Thinking.webm"
+    },
+    {
+      "name": "ThinkingOut",
+      "kind": "exit",
+      "frames": 14,
+      "file": "webm/ThinkingOut.webm"
+    },
+    {
+      "name": "WorkIn",
+      "kind": "once",
+      "frames": 8,
+      "file": "webm/WorkIn.webm"
+    },
+    {
+      "name": "Working",
+      "kind": "loop",
+      "frames": 32,
+      "file": "webm/Working.webm"
+    },
+    {
+      "name": "Groove",
+      "kind": "loop",
+      "frames": 32,
+      "file": "webm/Groove.webm"
+    },
+    {
+      "name": "WorkOut",
+      "kind": "once",
+      "frames": 8,
+      "file": "webm/WorkOut.webm"
+    },
+    {
+      "name": "WaitingIn",
+      "kind": "enter",
+      "frames": 15,
+      "file": "webm/WaitingIn.webm"
+    },
+    {
+      "name": "Waiting",
+      "kind": "hold",
+      "frames": 75,
+      "file": "webm/Waiting.webm"
+    },
+    {
+      "name": "WaitingOut",
+      "kind": "exit",
+      "frames": 13,
+      "file": "webm/WaitingOut.webm"
+    },
+    {
+      "name": "WorkLand",
+      "kind": "once",
+      "frames": 8,
+      "file": "webm/WorkLand.webm"
+    },
+    {
+      "name": "Done",
+      "kind": "once",
+      "frames": 60,
+      "file": "webm/Done.webm"
+    },
+    {
+      "name": "SideIn",
+      "kind": "enter",
+      "frames": 30,
+      "file": "webm/SideIn.webm"
+    },
+    {
+      "name": "SideRun",
+      "kind": "hold",
+      "frames": 30,
+      "file": "webm/SideRun.webm"
+    },
+    {
+      "name": "SideLook",
+      "kind": "hold",
+      "frames": 65,
+      "file": "webm/SideLook.webm"
+    },
+    {
+      "name": "SideOut",
+      "kind": "exit",
+      "frames": 35,
+      "file": "webm/SideOut.webm"
+    },
+    {
+      "name": "Shades",
+      "kind": "once",
+      "frames": 75,
+      "file": "webm/Shades.webm"
+    },
+    {
+      "name": "Walk",
+      "kind": "loop",
+      "frames": 30,
+      "file": "webm/Walk.webm"
+    },
+    {
+      "name": "Wave",
+      "kind": "once",
+      "frames": 55,
+      "file": "webm/Wave.webm"
+    },
+    {
+      "name": "Caught",
+      "kind": "once",
+      "frames": 55,
+      "file": "webm/Caught.webm"
+    },
+    {
+      "name": "Pet",
+      "kind": "once",
+      "frames": 48,
+      "file": "webm/Pet.webm"
+    },
+    {
+      "name": "DragIn",
+      "kind": "enter",
+      "frames": 19,
+      "file": "webm/DragIn.webm"
+    },
+    {
+      "name": "Drag",
+      "kind": "hold",
+      "frames": 40,
+      "file": "webm/Drag.webm"
+    },
+    {
+      "name": "DragOut",
+      "kind": "exit",
+      "frames": 33,
+      "file": "webm/DragOut.webm"
+    },
+    {
+      "name": "Error",
+      "kind": "once",
+      "frames": 70,
+      "file": "webm/Error.webm"
+    },
+    {
+      "name": "Dance",
+      "kind": "once",
+      "frames": 120,
+      "file": "webm/Dance.webm"
+    },
+    {
+      "name": "Foxtail",
+      "kind": "once",
+      "frames": 150,
+      "file": "webm/Foxtail.webm"
+    },
+    {
+      "name": "Gong",
+      "kind": "once",
+      "frames": 78,
+      "file": "webm/Gong.webm"
+    },
+    {
+      "name": "Drum",
+      "kind": "once",
+      "frames": 100,
+      "file": "webm/Drum.webm"
+    },
+    {
+      "name": "Ten",
+      "kind": "once",
+      "frames": 75,
+      "file": "webm/Ten.webm"
+    },
+    {
+      "name": "Clear",
+      "kind": "once",
+      "frames": 90,
+      "file": "webm/Clear.webm"
+    },
+    {
+      "name": "Photo",
+      "kind": "once",
+      "frames": 120,
+      "file": "webm/Photo.webm"
+    },
+    {
+      "name": "Flutter",
+      "kind": "once",
+      "frames": 150,
+      "file": "webm/Flutter.webm"
+    },
+    {
+      "name": "SleepIn",
+      "kind": "enter",
+      "frames": 105,
+      "file": "webm/SleepIn.webm"
+    },
+    {
+      "name": "Sleep",
+      "kind": "hold",
+      "frames": 105,
+      "file": "webm/Sleep.webm"
+    },
+    {
+      "name": "SleepOut",
+      "kind": "exit",
+      "frames": 85,
+      "file": "webm/SleepOut.webm"
+    },
+    {
+      "name": "Bow",
+      "kind": "once",
+      "frames": 83,
+      "file": "webm/Bow.webm"
+    }
+  ],
+  "sequence": [
+    "Idle",
+    "Listen",
+    "FoxtailIdle",
+    "Look",
+    "Rub",
+    "Peekaboo",
+    "ThinkingIn",
+    "Thinking",
+    "ThinkingOut",
+    "WorkIn",
+    "Working",
+    "Working",
+    "Groove",
+    "WorkOut",
+    "WaitingIn",
+    "Waiting",
+    "WaitingOut",
+    "WorkLand",
+    "WorkIn",
+    "Working",
+    "Groove",
+    "Working",
+    "WorkOut",
+    "Done",
+    "SideIn",
+    "SideRun",
+    "SideRun",
+    "SideLook",
+    "SideOut",
+    "Shades",
+    "Walk",
+    "Walk",
+    "Wave",
+    "Caught",
+    "Pet",
+    "DragIn",
+    "Drag",
+    "DragOut",
+    "Error",
+    "Dance",
+    "Foxtail",
+    "Gong",
+    "Drum",
+    "Ten",
+    "Clear",
+    "Photo",
+    "Flutter",
+    "SleepIn",
+    "Sleep",
+    "SleepOut",
+    "Bow"
+  ]
+}
