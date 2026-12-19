@@ -33,8 +33,9 @@ def _payload(ui: bool, assets: Path | None) -> dict[str, bytes]:
         client = files["client.js"]
         if assets is None or client.count(marker) != 1 or client.count(table) != 1:
             raise ValueError("DSH 客户端需要呆猫图集和有效的插件模板")
-        data = base64.b64encode(dsh_sheet.read(assets))
-        plan = json.dumps(dsh_sheet.timeline(), separators=(",", ":")).encode()
+        sheet, version = dsh_sheet.read_versioned(assets)
+        data = base64.b64encode(sheet)
+        plan = json.dumps(dsh_sheet.timeline(version), separators=(",", ":")).encode()
         files["client.js"] = client.replace(table, plan).replace(marker, data)
     # The bundled patch uses a package name. An unpacked --patch overlay
     # resolves a relative module next to the patch without package installation.

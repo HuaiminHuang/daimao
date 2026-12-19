@@ -4,11 +4,11 @@ import json
 import os
 import stat
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from .appearance import SCENES, SKINS
-from .motion import available_shows, validate_routine
+from .motion import SHOWS, available_shows, validate_routine
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +45,11 @@ def load(lengths):
             prefs = Preferences(**json.loads(stream.read(4097)))
         if prefs.skin not in SKINS or prefs.scene not in SCENES:
             return Preferences()
-        validate_routine(available_shows(lengths), prefs.mode, prefs.show, prefs.interval)
+        validate_routine(SHOWS, prefs.mode, prefs.show, prefs.interval)
+        if prefs.show and prefs.show not in available_shows(lengths):
+            # A previous album can still use the same colours and mat. Keep
+            # the original pin on disk until the user saves a new preference.
+            return replace(prefs, mode="random", show=None)
         return prefs
     except (OSError, TypeError, ValueError, RecursionError):
         return Preferences()

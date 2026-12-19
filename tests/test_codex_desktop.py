@@ -12,7 +12,9 @@ import unittest
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-PET = Path(__file__).resolve().parents[1] / "blender/local/v0.4/codex/daimao-mini"
+from daimao.release import LOCAL_ROOT
+
+PET = LOCAL_ROOT / "codex/daimao-mini"
 OUTPUT = os.environ.get("DAIMAO_CODEX_DESKTOP_OUTPUT")
 FILES = ("pet.json", "spritesheet.webp")
 

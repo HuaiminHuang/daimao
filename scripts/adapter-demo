@@ -12,9 +12,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from daimao.assets import Album  # noqa: E402
 from daimao.listener import Listener  # noqa: E402
 from daimao.motion import FPS, Director  # noqa: E402
+from daimao.release import CURRENT_MANIFEST, parse_album  # noqa: E402
 from daimao.state import Tracker  # noqa: E402
 
 
@@ -45,7 +45,8 @@ def scenario(source):
 
 def run(source, listener):
     tracker = Tracker(source)
-    director = Director(Album(ROOT / "blender/motion").lengths, 0)
+    _, lengths = parse_album(CURRENT_MANIFEST.read_text(encoding="utf-8"))
+    director = Director(lengths, 0)
     tick = 0
     for seq, (step, session, event, call, frames) in enumerate(scenario(source)):
         if event:

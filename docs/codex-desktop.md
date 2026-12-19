@@ -1,43 +1,54 @@
 # 在 ChatGPT 桌面版的 Codex Mini 中使用呆猫
 
-桌面 Mini 的「我呆呆的猫 V0.4」使用 **V3 图集**，包含 16 个视线方向和八方向小跑。使用 Mini 无需启动 GTK 桌宠或信任 [Hooks](codex.md)。同名的[终端 `/pets`](pet.md) 使用 V1 图集，两个版本号指宿主格式，角色都是 V0.4。
+桌面 Mini 的「我呆呆的猫 V0.5」使用 **V3 图集**，包含 16 个视线方向和八方向小跑。同名的[终端 `/pets`](pet.md) 使用 V1 图集。V3、V1 表示客户端格式，两个包独立安装，无需启动 GTK 桌宠或信任 [Hooks](codex.md)。**V0.5 尚未在真实客户端验收**，菜单路径和显示效果以实际客户端为准。
 
 ## 安装和显示
 
-1. 准备支持 WebP 的 Pillow 和本地素材 `codex/daimao-mini/pet.json`、`codex/daimao-mini/spritesheet.webp`。请确认安装命令和桌面进程使用同一个 `CODEX_HOME`（默认 `~/.codex`）。在仓库根目录执行：
+1. 在 Linux 上准备 Python 3.10+、支持 WebP 的 Pillow 和本地素材 `codex/daimao-mini/pet.json`、`codex/daimao-mini/spritesheet.webp`。请确认安装命令和桌面进程使用同一个 `CODEX_HOME`（默认 `~/.codex`）。在仓库根目录执行：
 
    ```sh
-   bin/daimao install mini --assets "/绝对路径/到/v0.4"
+   bin/daimao install mini --assets "/绝对路径/到/v0.5"
    bin/daimao status mini
    ```
 
-   `已登记` 表示 `$CODEX_HOME/pets/daimao-mini/` 中的文件与安装记录通过校验。它不检查客户端是否加载或选中。若此目录已安装不同内容，先按下文卸载旧包。
+   `--assets` 指向包含 `codex/` 的目录，省略时按[素材查找顺序](versions.md#选择素材)选择。`status mini` 提示实际登记的名称；`已登记` 表示 `$CODEX_HOME/pets/daimao-mini/` 中的文件与安装记录通过校验，不能确认客户端已加载或选中。
 
 2. 在已登录的客户端打开 **设置 → 迷你界面和智能伙伴 → 我的智能伙伴**。也可用 `codex://settings` 打开设置。
-3. 刷新列表，查看预览，确认已选中「我呆呆的猫 V0.4」。V0.3 显示为「呆猫」，也有圆爪，不能单凭圆爪确认版本。
+3. 刷新列表，查看预览，选择与 `status mini` 提示一致的「我呆呆的猫 V0.5」或回退后的「我呆呆的猫 V0.4」。
 4. 显示迷你界面（Mini），在实际小窗中确认角色和动作。若列表里找不到新版，先核对 `$CODEX_HOME/pets/daimao-mini/` 的安装状态，再刷新列表。
+
+### 更新和回退
+
+已登记且未改动的 V0.4 包可直接执行上面的安装命令升级，无需先卸载。同版重新导出后也可更新，内容相同则跳过。要回退，请指定保留的 V0.4 **Mini** 导出，再刷新列表并核对实际小窗：
+
+```sh
+bin/daimao install mini --assets "/绝对路径/到/v0.4"
+bin/daimao status mini
+```
+
+独立导出只需上述两个文件。若根目录有 `manifest.json`，完整动作清单必须与图集显示名的版本相符。请只使用可信导出；安装器无法从像素判断制作版本。安装与回退保留终端包、客户端选择和账号数据。
 
 ### 仍能看到旧版「呆猫」
 
-本次实测的已登录 Linux 客户端可将本地 V1/V2 迁移到账号。已有映射可能遮住同 ID 的本地更新：替换 `daimao` 后刷新，Mini 的六张实际画面仍匹配旧图集。该客户端的迁移流程跳过 V3，独立的 `daimao-mini` 可直接在本机更新。行为可能随版本、账号或工作区而变。
+V0.4 验收时，已登录的 Linux 客户端可将本地 V1/V2 迁移到账号。已有映射可能遮住同 ID 的本地更新：替换 `daimao` 后刷新，Mini 的六张实际画面仍匹配旧图集。当时的迁移流程跳过 V3。行为可能随客户端版本、账号或工作区而变。
 
-若本机文件已更新，列表仍有旧卡，可核对同一账号的[网页版智能伙伴设置](https://chatgpt.com/settings/pets)。仅在确认不再需要后，从**对应旧卡**的操作菜单删除，再刷新桌面列表。此操作会永久删除该账号的旧卡及其图集，可能同时取消网页端的选中状态。先核对名字、预览和描述；本地卸载不会代为删除账号里的副本。参见[官方使用说明](https://developers.openai.com/codex/pets)。
+若本机文件已更新，先核对 `CODEX_HOME`、`status mini` 和预览，再检查同一账号的网页版智能伙伴设置。本地卸载会保留账号副本。更新本地包无需删除账号旧卡；删除账号卡片可能永久移除图集并影响其他客户端的选择。
 
 ## 为什么和播放器不同
 
-Mini 用 **192×208** 的格子存一个姿势，按客户端固定节奏换格。此版本的 V3 待机一轮 6.6 秒，四格依次停留 2010、990、1260、2340 毫秒。小跑每格 120 毫秒。76 个有效格包含方向变体，无法放入播放器的 43 段连续动作。
+Mini 用 **192×208** 的格子存一个姿势，换格节奏由客户端决定。V3 的 76 个有效格包含方向变体，无法容纳 V0.5 的 65 段连续动作。提高源帧分辨率或调整 GTK 的 `--size` 都不会改变 Mini 的格子大小。
 
-Mini 使用 `image-rendering: pixelated`。在 2.5 倍屏幕上，224 CSS 像素宽的画布占 560 个物理像素，图集放大约 2.92 倍。实机角色轮廓内约 66% 的行、列与前一行、列完全相同。导出时柔化透明边缘能减轻台阶，宿主仍按像素放大。缩小 Mini 可缓解；同机 Chromium 对照中，112 CSS 像素时重复行比例约 32%。
+**V0.4 实测环境**中，V3 待机四格共 6.6 秒，小跑每格 120 毫秒。Mini 使用 `image-rendering: pixelated`，在 2.5 倍屏幕上，224 CSS 像素宽的画布占 560 个物理像素，单格放大约 2.92 倍。角色轮廓内约 66% 的行、列与前一行、列完全相同。缩小 Mini 可缓解台阶感；同机 Chromium 对照中，112 CSS 像素时重复行比例约 32%。
 
-想看完整动作，用应用菜单「呆猫 → 跟随 Codex（高清大图）」或运行 `bin/daimao run --source codex --size 280`。[独立桌宠](gtk-checks.md)在 2× 下也使用 560 像素宽的画布，从 768×768 原帧平滑缩放，按 30 fps 播放。右键可点播 5 秒的摇草。任务联动另需[配置并核对 Hooks](codex.md)。也可以打开[离线评审页](viewer.md)。
+准备完整 PNG 序列后，用应用菜单「呆猫 → 跟随 Codex（高清大图）」或运行 `bin/daimao run --source codex --size 280`。[独立桌宠](codex.md#高清播放与版本切换)在 2× 下使用 560 像素宽的画布，从 768×768 原帧平滑缩放，按 30 fps 播放。任务联动另需[配置并核对 Hooks](codex.md)。只看动作也可以打开[离线评审页](viewer.md)。
 
 ## 从母版导出
 
-已有 V3 图集可跳过。需要有权使用的 [V0.4 母版](../blender/README.md#导出与回看)、清单和 `frames/` 中的采样帧（`render.py --codex` 选出的帧已足够）。在仓库根目录执行：
+已有 V3 图集可跳过。准备有权使用的 V0.5 母版、与[包内清单](../daimao/albums/v0.5.json)逐字节一致的 `manifest.json` 和 `frames/` 中的采样帧（[render.py](../blender/motion/render.py) 的 `--codex` 选出的帧已足够）。当前打包器校验完整动作清单，只导出 V0.5。请在仓库根目录执行，替换示例中的母版路径：
 
 ```sh
-export DAIMAO_ASSETS="/绝对路径/到/v0.4"
-./blender/studio -b "$DAIMAO_ASSETS/Daimao-v0.4.blend" -t 3 --python-exit-code 1 -P blender/motion/mini_poses.py
+export DAIMAO_ASSETS="/绝对路径/到/v0.5"
+./blender/studio -b "/绝对路径/到/V0.5母版.blend" -t 3 --python-exit-code 1 -P blender/motion/mini_poses.py
 python3 blender/motion/codex_sheet.py --mini
 ```
 
@@ -56,13 +67,13 @@ python3 blender/motion/codex_sheet.py --mini
 | 视线（两行） | `Look`，从正上方起顺时针 | 1–8、9–16 |
 | 其余六个跑动方向 | `Run0`、`Run180`、`Run45`、`Run315`、`Run135`、`Run225` | 各 1–4 |
 
-画面完整缩至 192×192，上下各留 8 像素透明边。V3 清单的 `id` 为 `daimao-mini`、`spriteVersionNumber` 为 `3`。导出后仍需安装并刷新列表。
+画面完整缩至 192×192，上下各留 8 像素透明边。V3 清单的 `id` 为 `daimao-mini`、`spriteVersionNumber` 为整数 `3`。图集为单帧 1536×3536 RGBA WebP，17 行，每行 8 列；两行视线各用 8 格，其余各用 4 格，未用列须全透明。导出后仍需安装并刷新列表。
 
 ## 停用和卸载
 
 只想收起小窗时隐藏 Mini 即可。只想在桌面版换角色时，在「我的智能伙伴」中另选一个，终端选择不受影响。
 
-用安装时的 `CODEX_HOME` 运行 `bin/daimao uninstall mini`。卸载只移除校验通过的 `daimao-mini` 目录，保留客户端选择配置和终端包。更新时卸载后重新安装，再刷新桌面列表。手动复制的包或文件冲突请见[卸载、更新和冲突](pet.md#卸载更新和冲突)。
+用安装时的 `CODEX_HOME` 运行 `bin/daimao uninstall mini`。卸载只移除校验通过的 `daimao-mini` 目录，保留客户端选择配置和终端包。手动复制的包、摘要记录缺失或文件冲突请见[卸载、更新和冲突](pet.md#卸载更新和冲突)。
 
 ## V0.4 验收记录
 
@@ -72,7 +83,7 @@ python3 blender/motion/codex_sheet.py --mini
 
 ## 可选：复现未登录启动测试
 
-[桌面测试](../tests/test_codex_desktop.py)的 GUI 部分默认跳过。启用后会启动真实的 `/usr/lib/chatgpt/ChatGPT`，固定从 `blender/local/v0.4/codex/daimao-mini/` 复制图集，不读取 `DAIMAO_ASSETS`。需要 `prlimit`、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool`、系统 Python 3 和支持 X11 的 Pillow。在仓库根目录执行：
+[桌面测试](../tests/test_codex_desktop.py)的 GUI 部分默认跳过。启用后会启动真实的 `/usr/lib/chatgpt/ChatGPT`，通过 `LOCAL_ROOT` 从 `blender/local/v0.5/codex/daimao-mini/` 复制图集，不读取 `DAIMAO_ASSETS`。须事先备齐两个导出文件。需要 `prlimit`、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool`、系统 Python 3 和支持 X11 的 Pillow。在仓库根目录执行：
 
 ```sh
 out=$(mktemp -d) &&

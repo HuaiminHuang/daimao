@@ -123,3 +123,16 @@ class ConfigTest(unittest.TestCase):
         self.p.save(self.p.Preferences())
         self.assertFalse(self.path.is_symlink())
         self.assertIn("Sleep", target.read_text())
+
+    def test_rollback_keeps_appearance_and_leaves_unavailable_pin_on_disk(self):
+        pref = self.p.Preferences("mint", "moon", "interval", "Nibble", 75)
+        self.p.save(pref)
+        raw = self.path.read_bytes()
+        self.assertEqual(self.p.load(LENGTHS), self.p.Preferences("mint", "moon", "random", None, 75))
+        self.assertEqual(self.path.read_bytes(), raw)
+        self.assertEqual(self.p.load(dict(LENGTHS, Nibble=240)), pref)
+
+    def test_unknown_pin_and_invalid_intervals_remain_invalid_on_rollback(self):
+        for name, seconds in (("missing", 30), ("Nibble", -1), ("Nibble", True)):
+            self.p.save(self.p.Preferences("mint", "moon", "loop", name, seconds))
+            self.assertEqual(self.p.load(LENGTHS), self.p.Preferences())

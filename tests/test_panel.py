@@ -21,7 +21,8 @@ class PanelTest(unittest.TestCase):
         env = patch.dict(os.environ, XDG_CONFIG_HOME=tmp.name, XDG_RUNTIME_DIR=tmp.name)
         env.start()
         self.addCleanup(env.stop)
-        self.pet = Companion(Album(album(Path(tmp.name) / "art")))
+        self.tmp = Path(tmp.name)
+        self.pet = Companion(Album(album(self.tmp / "art")))
         self.addCleanup(self.pet.window.get_display().sync)
         self.addCleanup(self.pet.close)
         self.assertTrue(hasattr(self.pet, "open_panel"))
@@ -73,8 +74,33 @@ class PanelTest(unittest.TestCase):
         self.assertFalse(p.pin.get_sensitive())
         self.assertFalse(p.play.get_sensitive())
 
+    def test_current_library_groups_and_legacy_filter(self):
+        from daimao import panel
+        from daimao.desktop import Companion
+
+        self.assertNotIn("Nibble", self.panel.shows)
+        self.panel.destroy()
+        pet = Companion(Album(album(self.tmp / "new", current=True)))
+        self.addCleanup(pet.close)
+        p = pet.open_panel()
+        self.assertEqual(len(p.rows), 43)
+        self.assertNotIn("更多", {panel.group(row.name) for row in p.rows})
+        for title, names in [("咬狗尾巴草", ["Nibble"]), ("浇水", ["Bloom"]), ("抛绣球", ["Toss"])]:
+            p.search.set_text(title)
+            self.assertEqual([row.name for row in p.rows if row.get_child_visible()], names)
+        p.search.set_text("")
+        p.category.set_active_id("战斗")
+        self.assertEqual({row.name for row in p.rows if row.get_child_visible()},
+                         {"Boxer", "FanStrike", "Parasol", "Potion", "Dizzy"})
+        p.search.set_text("旋伞")
+        p.pin.clicked()
+        self.assertEqual(pet.director.show, "Parasol")
+        self.assertEqual(pet.frame, Frame("Parasol", 1))
+
     def test_click_through_mat(self):
-        from daimao.desktop import LABEL, Gtk
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+
+        from daimao.desktop import LABEL
 
         pet = self.pet
         pet.window.move(50, 70)

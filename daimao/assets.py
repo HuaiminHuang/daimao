@@ -1,13 +1,12 @@
-"""The fixed V0.4 portrait sequence shared by the desktop and export tools."""
+"""Versioned portrait sequences shared by the desktop and export tools."""
 
-import json
 import os
 import struct
 from pathlib import Path
 
-from .motion import CLIPS, FPS, Frame
+from .motion import Frame
+from .release import LOCAL_ROOT, REPO, SERIES, parse_album
 
-REPO = Path(__file__).resolve().parents[1]
 # Logical canvas widths. At 2x, the largest renders at the native 768 px.
 SIZES = (140, 180, 240, 280, 320, 384)
 
@@ -20,8 +19,14 @@ def data_home():
 def default_root():
     if value := os.environ.get("DAIMAO_ASSETS"):
         return Path(value).expanduser()
-    installed = data_home() / "daimao/v0.4"
-    return installed if installed.is_dir() else REPO / "blender/local/v0.4"
+    base = data_home() / "daimao"
+    installed = base / SERIES
+    if installed.is_dir():
+        return installed
+    if (LOCAL_ROOT / "manifest.json").is_file():
+        return LOCAL_ROOT
+    previous = base / "v0.4"
+    return previous if previous.is_dir() else REPO / "blender/local/v0.4"
 
 
 class Album:
@@ -29,22 +34,9 @@ class Album:
         self.root = root.absolute()
         manifest = self.root / "manifest.json"
         try:
-            data = json.loads(manifest.read_text(encoding="utf-8"))
-            self.lengths = {row["name"]: row["frames"] for row in data["clips"]}
-            # Every splice is authored for a specific duration. A matching
-            # total alone would let a truncated landing borrow a frame elsewhere.
-            reference = json.loads((REPO / "blender/motion/manifest.json").read_text(encoding="utf-8"))
-            expected = {row["name"]: row["frames"] for row in reference["clips"]}
-            if (
-                data["fps"] != FPS
-                or len(self.lengths) != len(data["clips"])
-                or self.lengths.keys() != CLIPS
-                or any(type(n) is not int for n in self.lengths.values())
-                or self.lengths != expected
-            ):
-                raise ValueError
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError(f"{manifest}：需要呆猫 V0.4 的完整 {FPS} fps 动作清单") from exc
+            self.version, self.lengths = parse_album(manifest.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            raise ValueError(f"{manifest}：需要呆猫 V0.4 或 {SERIES.upper()} 的完整 30 fps 动作清单") from exc
 
     def path(self, frame: Frame):
         return self.root / "frames" / frame.clip / f"{frame.number:04}.png"

@@ -1,4 +1,4 @@
-"""Render the V3 Mini cursor and travel poses from an unmodified V0.4 master."""
+"""Render the V3 Mini cursor and travel poses from an unmodified motion master."""
 
 import hashlib
 import json
@@ -33,8 +33,11 @@ def render():
     from mathutils.bvhtree import BVHTree
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     import binding
     import portrait
+
+    from daimao.release import CURRENT_MANIFEST
 
     scene, rig = binding.s, binding.rig
     master = Path(bpy.data.filepath).resolve()
@@ -43,7 +46,7 @@ def render():
     assert (scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage) == (768, 768, 100)
     assert scene.render.fps == 30 and scene.render.pixel_aspect_x == scene.render.pixel_aspect_y
     assert not scene.sequence_editor or not scene.sequence_editor.strips
-    assert (root / "manifest.json").read_bytes() == Path(__file__).with_name("manifest.json").read_bytes()
+    assert (root / "manifest.json").read_bytes() == CURRENT_MANIFEST.read_bytes()
     ad = rig.animation_data
     ad.action = bpy.data.actions["Lean"]
     ad.action_slot = ad.action.slots[0]

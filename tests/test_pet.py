@@ -59,12 +59,8 @@ class PetTest(unittest.TestCase):
         preference = '[tui]\npet = "custom:daimao"\n'
         config.write_text(preference)
         manifest = json.loads(self.manifest.read_text())
-        for name in ("呆猫", "我呆呆的猫 V0.4", "呆猫"):
+        for name in ("呆猫", "我呆呆的猫 V0.4", "我呆呆的猫 V0.5", "呆猫"):
             self.manifest.write_text(json.dumps(dict(manifest, displayName=name)))
-            if self.dest.exists():
-                with self.assertRaisesRegex(ValueError, "uninstall"):
-                    pet.install(self.home, self.assets)
-                self.assertTrue(pet.uninstall(self.home))
             self.assertTrue(pet.install(self.home, self.assets))
             self.assertTrue(pet.status(self.home))
             output = StringIO()
@@ -140,7 +136,7 @@ class PetTest(unittest.TestCase):
         for text in (
             "{",
             original.replace("daimao", "other"),
-            json.dumps(dict(json.loads(original), displayName="我呆呆的猫 V0.5")),
+            json.dumps(dict(json.loads(original), displayName="我呆呆的猫 V0.6")),
             '{"extra":true,' + original[1:],
             original.replace("spritesheet.webp", "../spritesheet.webp"),
             '{"id":"other",' + original[1:],
@@ -168,16 +164,108 @@ class PetTest(unittest.TestCase):
         self.image.save(self.sheet, lossless=True)
         self.assert_invalid()
 
-    def test_different_export_requires_explicit_uninstall(self):
+    def test_same_version_refresh(self):
         pet.install(self.home, self.assets)
         original = self.sheet.read_bytes()
         self.image.putpixel((40, 40), (90, 80, 70, 255))
         self.image.save(self.sheet, lossless=True)
-        with self.assertRaises(ValueError):
-            pet.install(self.home, self.assets)
-        self.assertEqual((self.dest / self.sheet.name).read_bytes(), original)
-        self.assertTrue(pet.uninstall(self.home))
         self.assertTrue(pet.install(self.home, self.assets))
+        self.assertNotEqual(self.sheet.read_bytes(), original)
+        self.assertEqual((self.dest / self.sheet.name).read_bytes(), self.sheet.read_bytes())
+        self.assertFalse(pet.install(self.home, self.assets))
+
+    def test_mini_upgrade_is_independent(self):
+        self.assertEqual(pet.MANIFEST["displayName"], "我呆呆的猫 V0.5")
+        self.assertEqual(pet.MINI_MANIFEST["displayName"], "我呆呆的猫 V0.5")
+        pet.install(self.home, self.assets)
+        mini = self.source.with_name("daimao-mini")
+        mini.mkdir()
+        image = Image.new("RGBA", (1536, 3536))
+        for row in range(17):
+            for col in range(8 if row in (9, 10) else 4):
+                image.putpixel((192 * col, 208 * row), (100, 80, 70, 255))
+        image.save(mini / pet.SHEET, lossless=True)
+        for name in ("我呆呆的猫 V0.4", "我呆呆的猫 V0.5"):
+            (mini / "pet.json").write_text(json.dumps(dict(pet.MINI_MANIFEST, displayName=name)))
+            self.assertTrue(pet.install(self.home, self.assets, mini=True))
+            self.assertEqual(pet.installed_name(self.home, mini=True), name)
+            self.assertEqual(pet.installed_name(self.home), "我呆呆的猫 V0.4")
+        (mini / "pet.json").write_text(json.dumps(dict(pet.MINI_MANIFEST, spriteVersionNumber=3.0)))
+        with self.assertRaises(ValueError):
+            pet.install(self.home, self.assets, mini=True)
+
+    def test_old_album_cannot_supply_new_label(self):
+        self.manifest.write_text(json.dumps(dict(pet.MANIFEST, displayName="我呆呆的猫 V0.5")))
+        old = Path(pet.__file__).parent / "albums/v0.4.json"
+        (self.assets / "manifest.json").write_bytes(old.read_bytes())
+        self.assert_invalid()
+
+    def test_current_album_rejects_stale_export(self):
+        current = Path(pet.__file__).parent / "albums/v0.5.json"
+        (self.assets / "manifest.json").write_bytes(current.read_bytes())
+        self.assert_invalid()
+        self.manifest.write_text(json.dumps(pet.MANIFEST))
+        self.assertTrue(pet.install(self.home, self.assets))
+
+    def test_hard_linked_bundle_cannot_be_updated(self):
+        pet.install(self.home, self.assets)
+        self.manifest.write_text(json.dumps(pet.MANIFEST))
+        os.link(self.dest / pet.SHEET, self.root / "copy")
+        self.assert_protected()
+
+    def test_failed_publish_keeps_original_bundle(self):
+        pet.install(self.home, self.assets)
+        self.manifest.write_text(json.dumps(pet.LEGACY_MANIFEST))
+        before = self.dest.stat()
+        with patch.object(pet, "_rename", side_effect=OSError("publish failed"), create=True):
+            with self.assertRaisesRegex(OSError, "publish failed"):
+                pet.install(self.home, self.assets)
+        self.assertTrue(os.path.samestat(before, self.dest.stat()))
+        self.assertEqual(pet.installed_name(self.home), "我呆呆的猫 V0.4")
+        self.assertEqual(list(self.dest.parent.iterdir()), [self.dest])
+
+    def test_edit_during_staging_cancels_update(self):
+        pet.install(self.home, self.assets)
+        self.manifest.write_text(json.dumps(pet.LEGACY_MANIFEST))
+        original = pet._create
+
+        def edit(*args):
+            result = original(*args)
+            (self.dest / "notes").write_text("mine")
+            return result
+
+        with patch.object(pet, "_create", edit), self.assertRaises(ValueError):
+            pet.install(self.home, self.assets)
+        self.assertEqual((self.dest / "notes").read_text(), "mine")
+
+    def test_failed_first_write_leaves_no_target(self):
+        original = pet._create
+
+        def fail(*args):
+            original(*args)
+            raise OSError("write failed")
+
+        with patch.object(pet, "_create", fail), self.assertRaisesRegex(OSError, "write failed"):
+            pet.install(self.home, self.assets)
+        self.assertEqual(list(self.dest.parent.iterdir()), [])
+
+    def test_changed_destination_at_exchange_is_restored(self):
+        pet.install(self.home, self.assets)
+        self.manifest.write_text(json.dumps(pet.LEGACY_MANIFEST))
+        rename = pet._rename
+        moved = self.root / "moved"
+
+        def swap(*args):
+            if not moved.exists():
+                self.dest.rename(moved)
+                self.dest.mkdir()
+                (self.dest / "notes").write_text("mine")
+            rename(*args)
+
+        with patch.object(pet, "_rename", swap), self.assertRaises(ValueError):
+            pet.install(self.home, self.assets)
+        self.assertTrue(moved.exists())
+        self.assertEqual((self.dest / "notes").read_text(), "mine")
 
     def test_edit_during_image_validation_cancels_uninstall(self):
         pet.install(self.home, self.assets)

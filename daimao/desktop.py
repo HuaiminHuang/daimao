@@ -435,10 +435,22 @@ class Companion:
         submenu("任务来源", SOURCES, self.source, self._choose)
         submenu("显示大小", {n: f"{n} px" for n in SIZES}, self.size, self.resize)
         shows = {name: SHOWS[name] for name in self.director.shows}
-        short = ("Wave", "Foxtail", "Dance", "Side", "Sleep")
+        short = ("Wave", "Foxtail", "Nibble", "Row", "Dance", "Side", "DozePeek", "Sleep")
         submenu("快捷点播", {k: shows[k] for k in short if k in shows}, None,
                 self.play).set_sensitive(self.view.state == "idle")
-        submenu("点播动作", shows, None, self.play).set_sensitive(self.view.state == "idle")
+        from .panel import GROUPS
+
+        catalog = Gtk.Menu()
+        button = item(menu, "点播动作")
+        button.set_sensitive(self.view.state == "idle")
+        button.set_submenu(catalog)
+        for title, names in GROUPS.items():
+            entries = {k: label for k, label in shows.items() if k in names}
+            if entries:
+                child = Gtk.Menu()
+                item(catalog, title).set_submenu(child)
+                for key, text in entries.items():
+                    item(child, text, lambda k=key: self.play(k))
         menu.append(Gtk.SeparatorMenuItem())
         item(menu, "退出呆猫", self.close)
         menu.connect("deactivate", lambda _: setattr(self, "_popup", None))

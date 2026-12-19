@@ -79,9 +79,13 @@ def _tile(frame):
 def export(root, *, mini=False):
     from PIL import Image, ImageOps
 
+    from daimao.assets import Album
     from daimao.pet import MANIFEST, MINI_MANIFEST
+    from daimao.release import SERIES
 
     render_plan(json.loads((root / "manifest.json").read_text(encoding="utf8")))
+    if "v" + Album(root).version != SERIES:
+        raise ValueError(f"{root}/manifest.json: export requires {SERIES} artwork")
 
     manifest = MINI_MANIFEST if mini else MANIFEST
     rows = MINI_ROWS if mini else [(name, numbers) for _, name, _, numbers in ROWS]
@@ -113,5 +117,7 @@ def export(root, *, mini=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mini", action="store_true", help="desktop V3 with 16 gazes and eight run directions")
-    root = Path(os.getenv("DAIMAO_ASSETS") or Path(__file__).resolve().parents[1] / "local/v0.4")
+    from daimao.release import LOCAL_ROOT
+
+    root = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)
     print(export(root, mini=parser.parse_args().mini))

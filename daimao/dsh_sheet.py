@@ -10,7 +10,6 @@ from .assets import Album, default_root
 from .motion import FPS, Frame, entry, next_pose
 
 # One fixed camera gate, including airborne feet and both raised paws.
-# At most 4096 pixels per side (about 63.4 MiB RGBA).
 GATE = (80, 15, 688, 756)
 CELL = (128, 156)
 COLUMNS = 32
@@ -25,22 +24,27 @@ CLIPS = {
     "FoxtailIdle": 56,
 }
 STILLS = {"Idle": 0, "Thinking": 15, "Working": 7, "Waiting": 18, "Done": 21, "Error": 30}
-COUNT = sum(CLIPS.values())
-SIZE = (COLUMNS * CELL[0], ((COUNT + COLUMNS - 1) // COLUMNS) * CELL[1])
+LAYOUTS = {"0.4": CLIPS, "0.5": {**CLIPS, "FoxtailIdle": 144}}
+SIZES = {
+    version: (COLUMNS * CELL[0], ((sum(clips.values()) + COLUMNS - 1) // COLUMNS) * CELL[1])
+    for version, clips in LAYOUTS.items()
+}
 FILE = "dsh-ui/animation.webp"
+LIMIT = 16 * 1024 * 1024
 
 
-def timeline():
+def timeline(version="0.4"):
     """Compile the native player's next pose for every task and source frame."""
+    clips = LAYOUTS[version]
     offsets = {}
     position = 0
-    for name, length in CLIPS.items():
+    for name, length in clips.items():
         offsets[name] = position
         position += length
     steps = {}
     for goal in STILLS:
         row = []
-        for clip, length in CLIPS.items():
+        for clip, length in clips.items():
             for i in range(length):
                 dest, n = next_pose(clip, i, length, goal) or (entry(goal), 0)
                 row.append(offsets[dest] + n)
@@ -58,44 +62,63 @@ def _position(i):
 def _validate(data):
     from PIL import Image
 
+    if len(data) > LIMIT:
+        raise ValueError(f"{FILE}：图集过大")
     if data[:4] != b"RIFF" or int.from_bytes(data[4:8], "little") + 8 != len(data):
         raise ValueError(f"{FILE}：WebP 不完整")
     try:
         with Image.open(BytesIO(data), formats=["WEBP"]) as sheet:
-            if sheet.size != SIZE or sheet.mode != "RGBA" or getattr(sheet, "n_frames", None) != 1:
-                raise ValueError(f"{FILE}：需要 {SIZE} 的完整透明任务图集")
+            versions = [v for v, size in SIZES.items() if size == sheet.size]
+            if len(versions) != 1 or sheet.mode != "RGBA" or getattr(sheet, "n_frames", None) != 1:
+                raise ValueError(f"{FILE}：需要 V0.4 或 V0.5 的完整透明任务图集")
+            version = versions[0]
             alpha = sheet.getchannel("A")
     except (OSError, Image.DecompressionBombError) as exc:
         raise ValueError(f"{FILE}：无法解码") from exc
-    for i in range(COUNT):
+    count = sum(LAYOUTS[version].values())
+    for i in range(count):
         x, y = _position(i)
         cell = alpha.crop((x, y, x + CELL[0], y + CELL[1]))
         box = cell.getbbox()
         if (not box or not box[0] or not box[1] or box[2] == CELL[0] or box[3] == CELL[1]
                 or cell.getextrema() != (0, 255)):
             raise ValueError(f"{FILE}：第 {i + 1} 格为空、触边或透明度异常")
+    if count % COLUMNS and alpha.crop((*_position(count), *alpha.size)).getbbox():
+        raise ValueError(f"{FILE}：末行多余格必须全透明")
+    return version
 
 
-def read(root: Path):
+def read_versioned(root: Path) -> tuple[bytes, str]:
+    """Identify the layout from the exact bytes embedded by the installer."""
     path = root / FILE
     if path.parent.is_symlink() or not stat.S_ISREG(path.lstat().st_mode):
         raise ValueError(f"{path}：需要本地普通文件")
-    limit = 16 * 1024 * 1024
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
-        data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"{FILE}：图集过大")
-    _validate(data)
-    return data
+        data = stream.read(LIMIT + 1)
+    version = _validate(data)
+    manifest = root / "manifest.json"
+    try:
+        info = manifest.lstat()
+    except FileNotFoundError:
+        return data, version
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"{manifest}：需要本地普通文件")
+    if Album(root).version != version:
+        raise ValueError(f"{manifest}：动作版本与任务图集不一致")
+    return data, version
+
+
+def read(root: Path):
+    return read_versioned(root)[0]
 
 
 def export(root: Path):
     from PIL import Image
 
     album = Album(root)
-    sheet = Image.new("RGBA", SIZE)
+    sheet = Image.new("RGBA", SIZES[album.version])
     i = 0
-    for clip, count in CLIPS.items():
+    for clip, count in LAYOUTS[album.version].items():
         if album.lengths[clip] != count:
             raise ValueError(f"{clip}：需要 {count} 帧")
         for n in range(1, count + 1):
@@ -116,7 +139,8 @@ def export(root: Path):
         new = Path(temp) / path.name
         sheet.save(new, lossless=True, method=4)
         sheet.close()
-        _validate(new.read_bytes())
+        with new.open("rb") as stream:
+            _validate(stream.read(LIMIT + 1))
         new.replace(path)
     return path
 

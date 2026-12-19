@@ -111,10 +111,11 @@ def replay():
     from daimao.assets import Album
     from daimao.desktop import LABEL, Companion, Gtk
     from daimao.motion import Frame
+    from daimao.release import LOCAL_ROOT
 
     case = unittest.TestCase()
     scale = int(os.environ["GDK_SCALE"])
-    album = Album(ROOT / "blender/local/v0.4")
+    album = Album(LOCAL_ROOT)
     album.check()
     pet = Companion(album, "dsh")
     w = pet.window

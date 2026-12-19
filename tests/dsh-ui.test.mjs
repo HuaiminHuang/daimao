@@ -44,7 +44,7 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
 }, async t => {
   const require = createRequire(`${modules}/../package.json`)
   const { chromium } = require('playwright')
-  const assets = process.env.DAIMAO_ASSETS || fileURLToPath(new URL('../blender/local/v0.4/', import.meta.url))
+  const assets = process.env.DAIMAO_ASSETS || fileURLToPath(new URL('../blender/local/v0.5/', import.meta.url))
   const sheet = await readFile(join(assets, 'dsh-ui/animation.webp'))
   const home = await mkdtemp(join(tmpdir(), 'daimao-ui-'))
   t.after(() => rm(home, { recursive: true, force: true }))
@@ -296,7 +296,7 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
       }
       const clip = c.dataset.clip
       const frames = []
-      while (c.dataset.clip === clip && clip !== 'Idle' && frames.length < 80) {
+      while (c.dataset.clip === clip && clip !== 'Idle' && frames.length < 145) {
         frames.push(+c.dataset.frame)
         step()
       }
@@ -304,7 +304,8 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
     }
     return samples
   })
-  const lengths = { Listen: 54, Rub: 66, Peekaboo: 78, FoxtailIdle: 56 }
+  const height = await page.evaluate(() => bitmaps.find(bitmap => bitmap.width).height)
+  const lengths = { Listen: 54, Rub: 66, Peekaboo: 78, FoxtailIdle: { 4056: 56, 4524: 144 }[height] }
   for (const [i, { count, clip, frames }] of idle.entries()) {
     assert.ok(count >= 750 && count <= 1350 && count % 150 === 0)
     assert.ok(clip in lengths)
@@ -314,7 +315,8 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
   for (const start of [0, 4]) {
     assert.deepEqual(idle.slice(start, start + 4).map(s => s.clip).sort(), Object.keys(lengths).sort())
   }
-  assert.equal(await page.evaluate(() => trace.filter(s => s.clip === 'FoxtailIdle' && s.matches && s.opaque).length), 112)
+  assert.equal(await page.evaluate(() => trace.filter(s => s.clip === 'FoxtailIdle' && s.matches && s.opaque).length),
+    2 * lengths.FoxtailIdle)
   const variation = await page.evaluate(() => {
     const c = document.querySelector('canvas')
     for (let n = 0; n < 1350 && c.dataset.clip === 'Idle'; n++) step()

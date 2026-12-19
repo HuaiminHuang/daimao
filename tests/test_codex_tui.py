@@ -10,7 +10,9 @@ from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parents[1] / "blender/local/v0.4"
+from daimao.release import LOCAL_ROOT
+
+ASSETS = LOCAL_ROOT
 SHEET = ASSETS / "codex/daimao/spritesheet.webp"
 
 
@@ -147,7 +149,7 @@ class CodexTuiTest(unittest.TestCase):
             self.assertTrue(pet.install(home, ASSETS))
             with self.picker(home) as step:
                 last, preview = step(b"\x1b[F")  # End
-                self.assertIn("› 我呆呆的猫 V0.4", last)
+                self.assertIn("› 我呆呆的猫 V0.5", last)
                 self.assert_preview(preview)
                 selected, graphic = step(b"\r")
                 self.assertIn("Ask Codex", selected)
@@ -161,5 +163,5 @@ class CodexTuiTest(unittest.TestCase):
             with self.picker(home) as step:
                 last, _ = step(b"\x1b[F")
                 self.assertIn("› Stacky", last)
-                self.assertNotIn("我呆呆的猫 V0.4", last)
+                self.assertNotIn("我呆呆的猫 V0.5", last)
                 self.assertNotIn("呆猫", last)

@@ -1,12 +1,28 @@
 # 用 Codex Hooks 驱动呆猫
 
-用 Codex 事件驱动独立的 GTK 桌宠（Linux、Python 3.10+）。只想在 [终端 `/pets`](pet.md) 或 [桌面版 Mini](codex-desktop.md) 显示呆猫时，分别安装 `pet` 或 `mini`，无需信任 Hook。
+用 Codex 事件驱动独立的 GTK 桌宠（Linux、Python 3.10+）。只想在 [终端 `/pets`](pet.md) 或 [桌面版 Mini](codex-desktop.md) 显示「我呆呆的猫 V0.5」时，分别安装 `pet`（V1）或 `mini`（V3），无需信任 Hook。两种内置伙伴都用 192×208 的格子，动作和播放节奏由客户端控制。
 
-Codex 在事件发生时启动短命令，把 JSON 写入标准输入。呆猫只观察，不提供审批决定、追加上下文或修改会话。
+Codex 在事件发生时启动短命令，把 JSON 写入标准输入。呆猫只观察，不提供审批决定、追加上下文或修改会话。**V0.5 尚未完成真实客户端及会话联动验收。**
+
+## 高清播放与版本切换
+
+独立窗口需要 X11 或 XWayland、GTK 3、PyGObject、Cairo 及其 Python 和 GI 绑定、Pillow 和中文字体。素材根目录须有 `manifest.json` 和从 `frames/动作名/0001.png` 起的完整 768×768 RGBA 序列。V0.5 为 65 段、7286 帧，兼容的 V0.4 为 43 段、2686 帧，均为 30 fps。仅有 Codex WebP 或 `--codex` 采样帧无法启动桌宠。
+
+先在仓库根目录检查素材并试播，无需安装 Hooks：
+
+```sh
+export DAIMAO_ASSETS="/绝对路径/到/v0.5"
+bin/daimao check --full
+bin/daimao run --source standalone --size 280
+```
+
+`--size` 是逻辑画布宽度，可选 140、180、240、280、320、384。2× 屏幕上，280 从原帧平滑缩至 560 像素，384 对应原宽 768 像素。用右键或 `bin/daimao run --settings` 打开[任务面板](preferences.md)，点播当前素材支持的动作。大小和外观设置仅作用于独立窗口。
+
+**升级或回退**：先退出已有桌宠，把上面的路径改为目标版本目录，重新检查并启动。也可在 `check`、`run` 后显式指定 `--assets "/绝对路径/到/v0.4"`。已安装应用菜单时，可用 `bin/daimao install desktop --assets "/绝对路径/到/v0.4"` 切回同一父目录下的旧素材，限制见[版本说明](versions.md#选择素材)。仅切换素材无需重装 Hooks，也不会更换终端或 Mini 图集。
 
 ## 安装和信任
 
-1. 在准备长期保留、只有可信人员能修改的仓库目录下，检查 `daimao/codex.py`，执行：
+1. 在准备长期保留、只有可信人员能修改的仓库目录下，检查[处理脚本](../daimao/codex.py)，执行：
 
    ```sh
    python3 -m daimao install codex
@@ -17,15 +33,13 @@ Codex 在事件发生时启动短命令，把 JSON 写入标准输入。呆猫�
 
 2. 用同一个 `CODEX_HOME` 重新启动 Codex，打开 `/hooks`。逐项核对来源为自己的 `hooks.json`，命令形如 `python3 -I /绝对路径/daimao/codex.py --daimao-codex-v1`。只手动信任已检查的条目。安装程序不会写入信任记录或绕过检查。脚本会收到可能含敏感信息的完整输入；信任前请确认 `PATH` 中的 `python3` 和脚本路径可靠，更新代码后也要重新检查。
 
-3. 在同一用户、同一 `XDG_RUNTIME_DIR` 的 X11 或 XWayland 桌面中，回到仓库目录运行。需要 GTK 3、PyGObject、Cairo 及其 Python 和 GI 绑定、Pillow 和中文字体。准备本地 V0.4 的 `manifest.json` 和 `frames/动作名/0001.png` 起的完整 768×768 RGBA 序列（43 段、2686 帧、30 fps）。只有 Codex 图集无法启动 GTK 桌宠。
+3. 确保 Codex 和桌宠使用同一用户、同一 `XDG_RUNTIME_DIR`。在上面设置过 `DAIMAO_ASSETS` 的终端中运行：
 
    ```sh
-   export DAIMAO_ASSETS="/绝对路径/到/v0.4"
-   python3 -m daimao check --full
-   python3 -m daimao run --source codex --size 280
+   bin/daimao run --source codex --size 280
    ```
 
-   已有窗口时，也可右键选「任务来源 → Codex」。只接收切换后的新事件。没有反应时，先由本人在 `/hooks` 检查是否加载、启用且已信任，再检查两边的环境变量。
+   已安装应用菜单时可选「呆猫 → 跟随 Codex（高清大图）」。已有窗口时，也可右键选「任务来源 → Codex」。只接收切换后的新事件。没有反应时，先由本人在 `/hooks` 检查是否加载、启用且已信任，再检查两边的环境变量。
 
 ## 切换和移除
 
@@ -57,7 +71,7 @@ python3 -m daimao uninstall codex
 
 忽略带 `agent_id` 的子代理事件。只有 `SessionEnd` 可以没有 `turn_id`；其他事件缺轮次时直接忽略，不推测最近轮次。没有可靠的整轮完成、失败或进度百分比信号。
 
-按照 [Codex Hooks 规则](https://developers.openai.com/codex/hooks/)，除同步的 `SessionEnd` 外都登记为异步命令，可能排队、乱序或随会话结束被取消。每条命令配置 1 秒超时；脚本观察阶段另设 400 毫秒上限，套接字操作超时 50 毫秒。超过 4 MiB 的输入会丢弃。只做即时提示，无重放或补发。
+除同步的 `SessionEnd` 外都登记为异步命令，可能排队、乱序或随会话结束被取消。每条命令配置 1 秒超时；脚本观察阶段另设 400 毫秒上限，套接字操作超时 50 毫秒。超过 4 MiB 的输入会丢弃。只做即时提示，无重放或补发。
 
 ## V0.4 隔离验收记录
 

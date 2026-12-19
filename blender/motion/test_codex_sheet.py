@@ -19,7 +19,8 @@ class SheetTest(unittest.TestCase):
         self.root = Path(scratch.name)
         self.script = Path(__file__).with_name("codex_sheet.py").resolve()
         self.manifest = self.root / "manifest.json"
-        shutil.copyfile(self.script.with_name("manifest.json"), self.manifest)
+        self.albums = self.script.parents[2] / "daimao/albums"
+        shutil.copyfile(self.albums / "v0.5.json", self.manifest)
         self.output = self.root / "codex/daimao"
 
     def run_export(self):
@@ -112,7 +113,7 @@ class SheetTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         pet = json.loads((self.output / "pet.json").read_text(encoding="utf8"))
         self.assertEqual(pet["id"], "daimao")
-        self.assertEqual(pet["displayName"], "我呆呆的猫 V0.4")
+        self.assertEqual(pet["displayName"], "我呆呆的猫 V0.5")
         self.assertEqual(pet["spritesheetPath"], "spritesheet.webp")
         self.assertNotIn("animations", pet)
         with Image.open(self.output / pet["spritesheetPath"]) as sheet:
@@ -145,6 +146,19 @@ class SheetTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Working", result.stderr)
         self.assertFalse(self.output.exists())
+
+    def test_rejects_old_art_and_incomplete_album_before_sampling(self):
+        data = json.loads(self.manifest.read_bytes())
+        data["clips"] = [row for row in data["clips"] if row["name"] != "Nibble"]
+        self.manifest.write_text(json.dumps(data))
+        for i in range(2):
+            if i:
+                shutil.copyfile(self.albums / "v0.4.json", self.manifest)
+            result = self.run_export()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("manifest.json", result.stderr)
+            self.assertNotIn("0001.png", result.stderr)
+            self.assertFalse(self.output.exists())
 
     def test_rejects_retimed_manifest_before_loading_images(self):
         data = json.loads(self.manifest.read_text())

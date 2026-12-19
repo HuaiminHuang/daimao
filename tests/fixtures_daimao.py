@@ -36,20 +36,27 @@ def atlas(root: Path):
     return path
 
 
-def album(root: Path):
+def album(root: Path, *, current=False):
     root.mkdir(parents=True, exist_ok=True)
     entries = []
-    for i, (clip, count) in enumerate(LENGTHS.items()):
+    data = {"fps": 30, "clips": entries}
+    lengths = LENGTHS
+    if current:
+        from daimao.release import CURRENT_MANIFEST
+
+        data = json.loads(CURRENT_MANIFEST.read_bytes())
+        lengths = {row["name"]: row["frames"] for row in data["clips"]}
+    for i, (clip, count) in enumerate(lengths.items()):
         entries.append({"name": clip, "frames": count})
         folder = root / "frames" / clip
         folder.mkdir(parents=True)
         image = Image.new("RGBA", (768, 768))
         draw = ImageDraw.Draw(image)
-        draw.ellipse((200, 160, 567, 699), (80, 70, 140 + i * 3, 255))
+        draw.ellipse((200, 160, 567, 699), (80, 70, 140 + (i * 3) % 116, 255))
         draw.rectangle((220, 380, 280, 460), (0, 0, 0, 0))
         first = folder / "0001.png"
         image.save(first)
         for n in range(2, count + 1):
             os.link(first, folder / f"{n:04}.png")
-    (root / "manifest.json").write_text(json.dumps({"fps": 30, "clips": entries}))
+    (root / "manifest.json").write_text(json.dumps(data))
     return root

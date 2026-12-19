@@ -5,7 +5,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .assets import REPO, Album, data_home
+from .assets import Album, data_home
+from .release import REPO, SERIES
 
 
 def _quote(path):
@@ -57,14 +58,21 @@ def manage(action: str, root: Path):
     if link.is_symlink() and link.readlink() != entry or link.exists() and not link.is_symlink():
         raise ValueError(f"{link}：保留已有命令，请先核对")
     expected = _entry(root)
-    # Only replace a known, byte-identical template with the same paths.
+    # Only migrate our exact template, including the interpreter, command
+    # and icon, and only between sibling version directories on install.
     if target.is_symlink() or (target.exists() and not target.is_file()):
         raise ValueError(f"{target}：保留已有的启动项，请检查路径或本地更改")
     previous = target.read_bytes() if target.exists() else None
-    if previous not in (None, expected, _entry(root, generation=1), _entry(root, generation=2)):
-        raise ValueError(f"{target}：保留已有的启动项，请检查路径或本地更改")
+    migrate = previous not in (None, expected, _entry(root, generation=1), _entry(root, generation=2))
+    if migrate:
+        sibling = {SERIES: "v0.4", "v0.4": SERIES}.get(root.name)
+        if (action != "install" or not sibling
+                or not any(previous == _entry(root.with_name(sibling), generation=n) for n in (1, 2, 3))):
+            raise ValueError(f"{target}：保留已有的启动项，请检查路径或本地更改")
     if action == "install":
         album = Album(root)
+        if migrate and root.name != f"v{album.version}":
+            raise ValueError("升级时素材目录名与版本须一致")
         album.check()
         if previous is None:
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -8,10 +8,13 @@ from .motion import FPS, SHOWS
 
 MODES = {"random": "随机小动作", "idle": "纯待机", "loop": "连续循环", "interval": "间隔播放"}
 GROUPS = {
-    "互动": {"Pet", "Caught", "Wave", "Look", "Listen", "Rub", "Peekaboo", "Bow"},
-    "玩耍": {"FoxtailIdle", "Foxtail", "Flutter", "Dance", "Walk", "Side"},
-    "表演": {"Drum", "Gong", "Shades", "Ten", "Clear", "Photo"},
-    "休息": {"Sleep"},
+    "互动": {"Pet", "Caught", "Wave", "Look", "Listen", "Rub", "Peekaboo", "Bow",
+             "CupEar", "Hesitate", "Hush", "Wash"},
+    "玩耍": {"FoxtailIdle", "Foxtail", "Nibble", "Flutter", "Toss", "Fumble", "ReachHop"},
+    "户外": {"Walk", "Side", "Trail", "Row", "Duckling", "Harvest", "Bloom"},
+    "战斗": {"Boxer", "FanStrike", "Parasol", "Potion", "Dizzy"},
+    "表演": {"Drum", "Gong", "Horn", "Dance", "Shuffle", "Encore", "Shades", "Ten", "Clear", "Photo"},
+    "休息": {"Sleep", "DozePeek"},
 }
 CAPTIONS = {
     "Idle": "待机", "Thinking": "思考", "Working": "工作", "Work": "工作", "WorkLand": "工作收尾",

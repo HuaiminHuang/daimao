@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import __version__, codex, dsh, dsh_desktop, launcher, pet
 from .assets import SIZES, Album, default_root
-from .motion import FPS, SHOWS
+from .motion import FPS, SHOWS, available_shows
 
 
 def parser():
@@ -112,8 +112,10 @@ def main():
         album = Album(args.assets)
         album.check(full=getattr(args, "full", False))
         if args.action == "check":
-            print(f"呆猫：{len(album.lengths)} 段，{sum(album.lengths.values())} 帧，768×768 RGBA，{FPS} fps")
+            print(f"呆猫 V{album.version}：{len(album.lengths)} 段，{sum(album.lengths.values())} 帧，768×768 RGBA，{FPS} fps")
             return 0
+        if args.play and args.play not in available_shows(album.lengths):
+            raise ValueError(f"V{album.version} 素材中动作不可用：{args.play}")
         if not os.getenv("DISPLAY"):
             raise RuntimeError("未找到 DISPLAY，请在 X11 或启用 XWayland 的桌面中运行")
         os.environ["GDK_BACKEND"] = "x11"

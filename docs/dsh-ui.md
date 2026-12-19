@@ -2,15 +2,22 @@
 
 安装器将 `adapters/dsh-ui/` 复制到本地包 `dsh-plugin-daimao-ui`，在副本的 `client.js` 中填入 Base64 图集和 JSON 转场表。`daimao.dsh_sheet.timeline()` 使用与 GTK 共用的 `next_pose` 生成转场表。插件运行时无需访问外部 URL 或启动 GTK。
 
-从本地 V0.4 的 768×768 RGBA 帧重新导出：
+从本地 V0.5 或 V0.4 的清单及 768×768 RGBA 帧重新导出：
 
 ```sh
-DAIMAO_ASSETS="$PWD/blender/local/v0.4" python3 -m daimao.dsh_sheet
+DAIMAO_ASSETS="$PWD/blender/local/v0.5" python3 -m daimao.dsh_sheet
 ```
 
-输出 `blender/local/v0.4/dsh-ui/animation.webp`。以左上角 `(80, 15)` 为起点固定裁取 608×741，缩至每格 128×156。**18 段共 832 帧**，按行排满 32 列 × 26 行的单张无损透明 WebP。4096×4056 的 RGBA 像素约占 63.4 MiB，另有解码和浏览器开销。安装器限制文件大小为 16 MiB，检查单张 RGBA 图集的尺寸及每格透明度、边界。重新导出后按[安装说明](dsh-install.md)卸载再安装对应入口。不要将角色文件或生成包提交到 Git。
+输出到素材根目录的 `dsh-ui/animation.webp`。两版均按 30 fps 保留 18 段的全部帧。每帧以左上角 `(80, 15)` 为起点，取 608×741 固定画幅，缩至每格 128×156，按行写入 32 列的单张无损透明 WebP。角色触及画幅边界时导出会报错。
 
-最后 56 格为正面举狗尾巴草的 `FoxtailIdle`，每次完整播放一遍。150 帧长版 `Foxtail` 仅供原生桌宠、播放器和小剧场点播，不收入 DSH 图集。
+| 版本 | 图集尺寸 | 有效帧 | 最后一段 `FoxtailIdle` | RGBA 像素内存（另有解码和浏览器开销） |
+| --- | --- | --- | --- | --- |
+| V0.5 | 4096×4524 | 920（末行留 8 个全透明空格） | 144 帧，4.8 秒 | 约 70.7 MiB |
+| V0.4 | 4096×4056 | 832 | 56 帧，约 1.87 秒 | 约 63.4 MiB |
+
+`FoxtailIdle` 从第 777 格起完整播放一遍。长版 `Foxtail`（V0.5 为 300 帧，V0.4 为 150 帧）不收入 DSH 图集。
+
+导出和安装均限制文件大小为 16 MiB，并检查尺寸、每格透明度及边界。安装 `dsh-ui` 时只需图集，安装器按图集尺寸选取对应转场表。若同时存在 `manifest.json`，它必须是与图集版本一致的普通文件，不能使用符号链接。请勿自行缩放或补行。重新导出后按[安装说明](dsh-install.md)卸载再安装对应入口。不要将角色文件或生成包提交到 Git。
 
 ## 显示及状态
 
@@ -44,6 +51,6 @@ HOME="$work" TMPDIR="$work" DAIMAO_UI_MODULES=/path/to/node_modules \
   DAIMAO_UI_CHROMIUM=/path/to/chrome xvfb-run -a node --test tests/dsh-ui.test.mjs
 ```
 
-未设置 `DAIMAO_UI_MODULES` 时仅测试包和插槽注册。浏览器测试默认读取本地 V0.4 图集，可用 `DAIMAO_ASSETS` 指向隔离素材目录。测试在父层设置 `pixelated` 后检查画布计算样式仍为 `auto`，要求待机每秒可见变化次数大于 26 且不超过 32。另检查动作衔接、输入焦点、点击穿透、跨会话隔离、卸载及延迟解码后的释放，并用逐帧推进检查长时间待机和结果动作。
+未设置 `DAIMAO_UI_MODULES` 时仅测试包和插槽注册。浏览器测试默认读取本地 V0.5 图集，可用 `DAIMAO_ASSETS` 指向隔离素材目录。测试在父层设置 `pixelated` 后检查画布计算样式仍为 `auto`，要求待机每秒可见变化次数大于 26 且不超过 32。另检查动作衔接、输入焦点、点击穿透、跨会话隔离、卸载及延迟解码后的释放，并用逐帧推进检查长时间待机和结果动作。
 
 V0.4 正式图集为 **9,642,388 字节**。Chromium 实测待机每秒 29.56 次变化，连续采样 434 帧约 29.64 fps，帧间隔 p95 为 36.9 毫秒，最大 115.1 毫秒。短版摇草逐帧检查两轮共 112 帧。另在 124 CSS 像素宽、设备倍率 1、1.5、2、2.5 下检查缩放，角色可见区未出现整行或整列连续重复。实际帧间隔受宿主负载和后台节流影响。

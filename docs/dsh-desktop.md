@@ -8,7 +8,7 @@ bin/daimao status dsh-desktop
 bin/daimao dsh-desktop
 ```
 
-`--root` 必填，指向可信、已构建的 DSH Linux 源码根目录。若要指定呆猫素材，在安装命令后追加 `--assets "/path/to/v0.4"`，该目录应含 UI 插件所需图集和图标 `frames/Idle/0001.png`。安装后也可以从应用菜单搜索 **DSH Desktop · 呆猫**，再固定到任务栏。首次打开时按 DSH 的提示完成设置。窗口内呆猫和 Harness 观察器随客户端加载，不需要另开 Web 服务。
+`--root` 必填，指向可信、已构建的 DSH Linux 源码根目录。若要指定呆猫素材，在安装命令后追加 `--assets "/path/to/v0.5"`，该目录应含 UI 插件所需图集和图标 `frames/Idle/0001.png`。安装后也可以从应用菜单搜索 **DSH Desktop · 呆猫**，再固定到任务栏。首次打开时按 DSH 的提示完成设置。窗口内呆猫和 Harness 观察器随客户端加载，不需要另开 Web 服务。
 
 ## 本机构建要求
 
