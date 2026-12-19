@@ -63,3 +63,16 @@ DAIMAO_CODEX_TUI=1 python3 -B -m unittest discover -s tests -p test_codex_tui.py
 ```
 
 终端验收需要 `pexpect`、支持 `bwrap --unshare-all` 的 Linux 和[脚本指定位置](../tests/test_codex_tui.py)的 Codex CLI 0.177.4 原生程序。脚本通过 `LOCAL_ROOT` 读取 `blender/local/v0.5/codex/`，不使用 `DAIMAO_ASSETS`。缺少 `daimao/` 的 WebP 时跳过两项，缺少 `daimao-mini/` 的 WebP 时只跳过共存检查。跳过不代表通过。
+
+### 检查任务中的换姿
+
+只有源码时也可以验证终端工作动画。准备 Linux 原生 Codex、Bubblewrap，以及系统 `/usr/bin/python3 -I` 能导入的 `pexpect` 和 Pillow。在仓库根目录运行：
+
+```sh
+DAIMAO_CODEX_TUI=1 DAIMAO_CODEX_BIN=/绝对路径/到/codex \
+  python3 -B -m unittest discover -s tests -p test_codex_turn.py -v
+```
+
+[轮次测试](../tests/test_codex_turn.py)先将图集装到私有临时目录。Codex 和模拟的 Responses 服务在同一个隔离网络中运行，只有回环接口。脚本向伪终端提交固定的测试文字，等工作行的六个姿势全部出现后返回一条本地回复。它逐张解码 Kitty PNG，比对 192×208 RGBA 像素，并核对待机、工作、审阅和回到待机的顺序。连续重绘同一姿势只记一次。
+
+合成图集可以独立运行；有本地 V0.5 终端图集时还会复测正式文件。此项无需登录、模型密钥或 Hooks 信任。它只能观测终端发送的帧，无法判断实体终端的缩放和显示延迟，也不覆盖桌面 Mini。

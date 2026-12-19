@@ -63,6 +63,7 @@ DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 |---|---|
 | `test_codex_host.py` | `DAIMAO_CODEX_BIN` 指向原生可执行文件。用 `bwrap` 检查 [Hooks](codex.md) 登记、模拟投递和卸载，无需图集。 |
 | `test_codex_tui.py` | `DAIMAO_CODEX_TUI=1`，另需 `pexpect`、`bwrap`、脚本指定的 CLI 和 `blender/local/v0.5/codex/daimao/`。与 V3 共存测试还需 `daimao-mini/`。见[终端 `/pets`](pet.md)。 |
+| `test_codex_turn.py` | `DAIMAO_CODEX_TUI=1`，可用 `DAIMAO_CODEX_BIN` 指向 Linux 原生 Codex。需要 `bwrap` 及系统 Python 的 `pexpect` 和 Pillow。[模拟回复时的实际换姿](pet.md#检查任务中的换姿)可用合成图集复现，正式图集另测。 |
 | `test_codex_desktop.py` | `DAIMAO_CODEX_DESKTOP_OUTPUT` 指向私有临时目录。需脚本指定的桌面客户端和 `blender/local/v0.5/codex/daimao-mini/`，只检查[未登录启动与截图](codex-desktop.md)。 |
 | `test_dsh.py`、`dsh.test.mjs` | 前者用 `DSH_APP_BOOT` 指向构建后的 app-boot JS，后者用 `DSH_SOURCE` 指向已构建的 DSH 源码根目录。 |
 | `dsh-web.test.mjs` | 设置 `DSH_SOURCE` 或 `DSH_CLI_MODULES`（包含 `@deepseek-ai/dsh` 的 `node_modules`），用 `bwrap` 检查[原生 Web 观察器](dsh.md#离线-web-集成验收)。 |
