@@ -5,7 +5,8 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, codex, dsh, dsh_desktop, launcher, pet
+from . import __version__, launcher
+from .adapters import codex, dsh, dsh_desktop, pet
 from .assets import SIZES, Album, default_root
 from .motion import FPS, SHOWS, available_shows
 
@@ -94,20 +95,7 @@ def main():
     if args.action == "dsh-desktop":
         return dsh_desktop.launch()
     if args.action == "dsh-web":
-        if not 0 <= args.port <= 65535:
-            raise ValueError("invalid port")
-        home = args.dsh_home.absolute()
-        command = [args.cli, "web"]
-        for ui in (False, True):
-            state = dsh.status(home / "profiles/web", ui=ui)
-            if state["installed"]:
-                command.extend(["--patch", state["patch"]])
-        if len(command) == 2:
-            raise ValueError("请先在当前 DSH_HOME 执行 install dsh-ui 或 install dsh")
-        command.extend(["--host", "127.0.0.1", "--port", str(args.port)])
-        if args.no_open:
-            command.append("--no-open")
-        os.execvpe(args.cli, command, dict(os.environ, DSH_HOME=str(home)))
+        return dsh.launch_web(args.dsh_home, cli=args.cli, port=args.port, no_open=args.no_open)
     if args.action in ("run", "check"):
         album = Album(args.assets)
         album.check(full=getattr(args, "full", False))

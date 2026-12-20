@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from daimao import dsh, dsh_desktop
+from daimao.adapters import dsh, dsh_desktop
 
 # After onboarding the Desktop configuration editor prints the original
 # flow-style insertion as one YAML item, then appends its own settings.

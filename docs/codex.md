@@ -22,7 +22,7 @@ bin/daimao run --source standalone --size 280
 
 ## 安装和信任
 
-1. 在准备长期保留、只有可信人员能修改的仓库目录下，检查[处理脚本](../daimao/codex.py)，执行：
+1. 在准备长期保留、只有可信人员能修改的仓库目录下，检查 [Hook 入口](../daimao/codex.py)和它加载的[事件观察器](../daimao/adapters/codex_hook.py)，执行：
 
    ```sh
    python3 -m daimao install codex

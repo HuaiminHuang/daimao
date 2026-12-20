@@ -71,7 +71,7 @@ class StandaloneSheet(unittest.TestCase):
     def test_malformed_manifest_path_cannot_turn_an_album_into_a_standalone_sheet(self):
         from fixtures_daimao import dsh_sheet
 
-        from daimao import dsh
+        from daimao.adapters import dsh
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -86,7 +86,7 @@ class StandaloneSheet(unittest.TestCase):
                 dsh._payload(True, root)
 
     def test_install_uses_only_the_sheet_for_timing_and_rejects_incomplete_or_extra_frames(self):
-        from daimao import dsh, dsh_sheet
+        from daimao.adapters import dsh, dsh_sheet
 
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

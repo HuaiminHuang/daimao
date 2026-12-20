@@ -10,8 +10,9 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from daimao import pet
 from daimao.__main__ import manage
+from daimao.adapters import pet
+from daimao.release import CURRENT_MANIFEST
 
 
 class PetTest(unittest.TestCase):
@@ -196,12 +197,12 @@ class PetTest(unittest.TestCase):
 
     def test_old_album_cannot_supply_new_label(self):
         self.manifest.write_text(json.dumps(dict(pet.MANIFEST, displayName="我呆呆的猫 V0.5")))
-        old = Path(pet.__file__).parent / "albums/v0.4.json"
+        old = CURRENT_MANIFEST.with_name("v0.4.json")
         (self.assets / "manifest.json").write_bytes(old.read_bytes())
         self.assert_invalid()
 
     def test_current_album_rejects_stale_export(self):
-        current = Path(pet.__file__).parent / "albums/v0.5.json"
+        current = CURRENT_MANIFEST.with_name("v0.5.json")
         (self.assets / "manifest.json").write_bytes(current.read_bytes())
         self.assert_invalid()
         self.manifest.write_text(json.dumps(pet.MANIFEST))

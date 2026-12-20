@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from daimao import dsh
+from daimao.adapters import dsh
 
 
 class WebOverlay(unittest.TestCase):

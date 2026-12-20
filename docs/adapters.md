@@ -25,14 +25,19 @@ python3 -B -m unittest discover -s tests -p test_adapter_demo.py
 
 ## 把宿主差异留在适配器
 
-1. **只观察主会话。** [Codex Hook](../daimao/codex.py) 的 `_observe` 从 stdin 收到完整输入，过滤 `agent_id`，按 `EVENTS` 映射。[DSH Observer](../adapters/dsh/index.js) 的 `apply` 监听 `session/event` 和 `session/disposed`，过滤子代理和委派会话，在内存中关联当前轮、调用和审批。看不到可靠轮次时丢弃，不猜测前台窗口。
+Python 适配器集中在 [`daimao/adapters/`](../daimao/adapters/)，新代码可用 `from daimao.adapters import codex, dsh`。原有的 `daimao.codex`、`daimao.dsh`、`daimao.dsh_desktop`、`daimao.dsh_sheet` 和 `daimao.pet` 公开导入仍可用。仓库根目录的 [`adapters/`](../adapters/) 存放 DSH 加载的 JavaScript 插件和 Cordis 补丁。
+
+- **Codex**：[登记与撤销](../daimao/adapters/codex.py)沿用 `python3 -I /绝对路径/daimao/codex.py --daimao-codex-v1`。这个[固定入口](../daimao/codex.py)按自身位置加载观察器，保留隔离模式的模块搜索路径。[终端和 Mini 图集](../daimao/adapters/pet.py)独立安装。
+- **DSH**：[插件管理和 Web 启动](../daimao/adapters/dsh.py)与 [Desktop 专用配置和启动](../daimao/adapters/dsh_desktop.py)共用插件安装记录。插件版本变化时，先撤销旧版再安装新版，详见[安装说明](dsh-install.md)。
+
+1. **只观察主会话。** [Codex Hook](../daimao/adapters/codex_hook.py) 的 `_observe` 从 stdin 收到完整输入，过滤 `agent_id`，按 `EVENTS` 映射。[DSH Observer](../adapters/dsh/index.js) 的 `apply` 监听 `session/event` 和 `session/disposed`，过滤子代理和委派会话，在内存中关联当前轮、调用和审批。看不到可靠轮次时丢弃，不猜测前台窗口。
 2. **强制最小化。** 用白名单新建报文，禁止透传原对象或仅删几个敏感字段。只允许来源、事件类别、不含正文的会话和轮次标识、配对所需的 `id`，以及 DSH 的 `seq`。标识若包含路径、用户名、问题或命令，应在宿主侧换成不透明关联值；无法可靠关联就不发。不得把提示、回复、工具名或参数、结果、审批内容、文件名、目录、错误正文或密钥塞入 ID、队列、日志或异常输出。接收端会拒绝多余字段，但无法识别合法字符串里藏的正文。
 3. **按证据映射。** Codex `PermissionRequest` 是弱提示，`Stop` 不能推断成功。DSH `ask_user_question` 只按工具名分类，返回按调用 ID 配对；审批独立配对，优先于问答。只有明确的整轮结果才发成功或失败；DSH `turn/end` 的 `aborted` 映射中断，未知原因映射 `unknown`。工具返回、审批结束和静默超时都不能证明成功。
 4. **单向尽力投递。** 遵守[协议 v1](protocol.md)的字段、权限、序号和长度约束。每连接一条 UTF-8 JSON 加 LF，含 LF 最多 4096 字节，写完关闭，接收端等 EOF。限制时间和队列，不可用时静默放弃，不阻塞宿主决策。相同 UID 的其他程序也能发包；不得据此批准、执行、回复或自动信任任何插件。审批始终留在宿主里。
 
 **独立桌宠**：`standalone` 关闭监听。`codex`、`dsh` 二选一，同一用户的多个实例共用入口。DSH 一次只跟随一个 `(session, turn)`，Codex 由 `CodexSessions` 为每个会话单独维护一个 [Tracker](../daimao/state.py)，再按优先级汇总。切换来源会丢弃待收连接、重置跟踪和待播动作。动作门槛与收势交给 [Director](../daimao/motion.py)，适配器无需发送动作名。详见[动作响应](reactions.md)。
 
-**DSH 窗口内 UI**：[dsh-ui](../adapters/dsh-ui/) 与 Observer 分开安装。`package.json` 声明 Web 客户端，服务端 `index.js` 的 `apply` 为空。`client.js` 通过 `conversation.composer.dock` 观察主视图，在 `shell.overlay` 绘图。只取运行标志、活动调用数量、待交互标志和末轮编号、开闭及结束类别；不得读取正文或外传宿主数据。只为观察到的开放轮次展示对应结果，切换视图不重播历史。它不发 v1 消息，也不受桌宠绑定影响。安装时由 `daimao/dsh.py` 填入本地图集和转场表。见 [UI 边界](dsh-ui.md)。Codex 自带的 [Mini](codex-desktop.md) 和 [终端伙伴](pet.md) 也由宿主控制。
+**DSH 窗口内 UI**：[dsh-ui](../adapters/dsh-ui/) 与 Observer 分开安装。`package.json` 声明 Web 客户端，服务端 `index.js` 的 `apply` 为空。`client.js` 通过 `conversation.composer.dock` 观察主视图，在 `shell.overlay` 绘图。只取运行标志、活动调用数量、待交互标志和末轮编号、开闭及结束类别；不得读取正文或外传宿主数据。只为观察到的开放轮次展示对应结果，切换视图不重播历史。它不发 v1 消息，也不受桌宠绑定影响。安装时由 `daimao/adapters/dsh.py` 填入 [dsh_sheet](../daimao/adapters/dsh_sheet.py) 校验的本地图集和生成的转场表。见 [UI 边界](dsh-ui.md)。Codex 自带的 [Mini](codex-desktop.md) 和 [终端伙伴](pet.md) 也由宿主控制。
 
 ## 注册一个新来源的改动清单
 
@@ -50,6 +55,7 @@ python3 -B -m unittest discover -s tests -p test_adapter_demo.py
 
 ```sh
 env -i PATH="$PATH" LANG=C.UTF-8 python3 -B -m unittest discover -s tests -p test_codex.py
+env -i PATH="$PATH" LANG=C.UTF-8 python3 -B -m unittest discover -s tests -p test_adapter_layout.py
 env -i PATH="$PATH" LANG=C.UTF-8 node --test tests/dsh.test.mjs tests/dsh-ui.test.mjs
 ```
 
