@@ -15,6 +15,24 @@ class ConcurrentSessions(unittest.TestCase):
     def setUp(self):
         self.sessions = state.CodexSessions()
 
+    def test_hint_activity_and_link_identify_independent_sessions(self):
+        s = self.sessions
+        for key in (A, B, C):
+            s.feed(packet(key), 0)
+        s.feed(packet(A, "permission"), 1)
+        s.feed(packet(B, "tool_start", id="t"), 1)
+        s.feed(packet(C, "stopping"), 1)
+        mixed = s.view(1)
+        self.assertEqual((mixed.hint, mixed.actor, mixed.link), (1, 2, 3))
+        self.assertEqual(mixed.activity, "working")
+        s.feed(packet(B, "tool_end", id="t"), 2)
+        self.assertEqual((s.view(2).activity, s.view(2).actor), ("thinking", 2))
+        s.feed(packet(B, "interrupted"), 3)
+        self.assertIsNone(s.view(3).actor)
+        self.assertEqual((s.view(6).hint, s.view(6).actor, s.view(6).link), (1, 1, None))
+        self.assertIsNone(s.view(400).hint)
+        self.assertEqual(mixed.actor, 2)
+
     def test_closed_turns_survive_full_history_and_eviction(self):
         s = self.sessions
         s.feed(packet(A), 0)

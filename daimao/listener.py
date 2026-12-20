@@ -11,7 +11,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from time import monotonic
 
-from .state import _valid
+from .turn import valid_event
 
 _NAME = "events.sock"
 _DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -36,7 +36,7 @@ def _decode(data):
         if not isinstance(packet, dict):
             return
         source = packet.get("source")
-        if source in ("codex", "dsh") and _valid(packet, source):
+        if valid_event(packet, source):
             # JSON escapes can introduce unpaired surrogates even in valid UTF-8.
             for value in packet.values():
                 if isinstance(value, str):
