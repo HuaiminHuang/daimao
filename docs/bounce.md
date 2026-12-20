@@ -14,13 +14,13 @@
 
 ## 验证
 
-`python3 -B -m unittest discover -s tests -p test_bounce.py` 检查偏好和模拟。按[独立桌宠选测说明](testing.md#选测独立桌宠)准备环境，在隔离显示中分别测试两种倍率：
+`python3 -B -m unittest tests/desktop/test_bounce.py` 检查偏好和模拟。按[独立桌宠选测说明](testing.md#选测独立桌宠)准备环境，在隔离显示中分别测试两种倍率：
 
 ```sh
 for scale in 1 2; do
   GDK_SCALE="$scale" GDK_BACKEND=x11 DAIMAO_XVFB=1 \
     xvfb-run -a -s '-screen 0 2560x1800x24 -nolisten tcp' dbus-run-session -- \
-    python3 -B -m unittest discover -s tests -p test_bounce_gtk.py -v
+    python3 -B -m unittest tests/desktop/test_bounce_gtk.py -v
 done
 ```
 

@@ -17,14 +17,13 @@
 - `ffmpeg`（支持 `libvpx-vp9`）和 `ffprobe`。CI 使用 Ubuntu 24.04 的 `ffmpeg` 软件包。已有两者时，在仓库根目录执行以下命令，临时安装其余检查工具：
 
 ```bash
-tools=$(mktemp -d)
-python3 -m venv "$tools/venv"
-source "$tools/venv/bin/activate"
-python -m pip install --only-binary=:all: ruff==0.17.5 Pillow==12.1.1 PyYAML==6.0.3
-npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund pyright@1.1.414
-export PATH="$tools/node_modules/.bin:$PATH"
+tools="$(mktemp -d)/check"
+scripts/setup-check "$tools"
+export PATH="$tools/venv/bin:$tools/node_modules/.bin:$PATH"
 scripts/check-public
 ```
+
+[`scripts/setup-check`](../scripts/setup-check) 与 CI 共用，联网安装[固定版本的 Python 检查依赖](../requirements/check.txt)和 Pyright。默认用 `python3 -m venv`；系统缺少 `ensurepip` 时可用已有的 `uv`。目标目录不得已存在。脚本不写入项目、系统 Python 或助手配置。已安装时只需重新设置 `PATH`，删除自建的临时目录即可移除这套工具。实际运行桌宠仍使用[系统 GTK 环境](development.md#准备开发和检查工具)。
 
 `scripts/check-public` 使用临时 `HOME` 和清空选测开关的环境，依次运行 Ruff、Pyright、Python 测试（含合成媒体）和 Node 测试。缺少依赖会报错；任一组失败，脚本在收集各组结果后返回非零。日志中的 `skipped` 是未执行项，不能计入通过数。公开检查无需登录、真实宿主、Blender 或角色素材。分组命令和选测条件见[测试说明](testing.md)。
 

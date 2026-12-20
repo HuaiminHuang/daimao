@@ -47,7 +47,9 @@ env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 python3 -B -m unittest discover -s
 env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 node --test --test-concurrency=1 tests/*/*.test.mjs
 ```
 
-只跑一个模块时，将 `-s tests` 换成 `-s tests/desktop`（桌宠和会话）、`-s tests/adapters`（助手接入）、`-s tests/release`（命令行、安装和发布）或 `-s tests/blender`（动作和媒体）。单文件示例：`python3 -B -m unittest tests/blender/test_ball.py`、`node --test tests/adapters/dsh.test.mjs`。新增 Python 测试目录时保留 `__init__.py`，以便 `unittest` 递归发现。
+只跑一个模块时，将 `-s tests` 换成 `-s tests/desktop`（桌宠和会话）、`-s tests/adapters`（助手接入）、`-s tests/release`（依赖、命令行、安装和发布）或 `-s tests/blender`（动作和媒体）。单文件示例：`python3 -B -m unittest tests/blender/test_ball.py`、`node --test tests/adapters/dsh.test.mjs`。新增 Python 测试目录时保留 `__init__.py`，以便 `unittest` 递归发现。
+
+改目录或导入关系先跑 `python3 -B -m unittest tests/release/test_architecture.py`。它只用标准库，检查[模块依赖](design.md#仓库结构与依赖)和隔离启动。Codex 状态专项可用 `python3 -B -m unittest tests/desktop/test_sessions.py tests/desktop/test_codex_retry.py tests/desktop/test_codex_reactions.py`。
 
 [合成素材](../tests/fixtures_daimao.py)用几何图形模拟帧序列和图集。`test_studio.py` 用临时脚本检查启动参数。输出中的 `skipped` 或 `SKIP` 表示该项没有运行；默认测试无法判断正式角色的造型、动作观感或真实客户端表现。
 
@@ -61,7 +63,7 @@ DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a \
   python3 -B -m unittest discover -s tests/desktop -p test_session.py -v
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
-  python3 -B -m unittest discover -s tests/desktop -p test_panel.py -v
+  python3 -B -m unittest tests/desktop/test_panel.py tests/desktop/test_codex_panel.py tests/desktop/test_bounce_gtk.py -v
 ```
 
 第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.5`。第三项检查任务面板、搜索和常驻。Codex 多会话用合成事件和临时 SQLite 索引验证，点击测试在 GTK 调用系统打开链接的边界核对目标，避免唤起个人客户端。各组可用 `GDK_SCALE=1` 和 `GDK_SCALE=2` 分别验证；大倍率下给 `xvfb-run` 加 `-s '-screen 0 2560x1800x24 -nolisten tcp'`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.5` 检查全部 PNG。

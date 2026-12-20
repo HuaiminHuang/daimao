@@ -30,12 +30,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           export HOME="$(mktemp -d)"
-          python3 -m venv "$RUNNER_TEMP/check"
-          source "$RUNNER_TEMP/check/bin/activate"
-          python -m pip install --no-cache-dir --only-binary=:all: \
-            ruff==0.17.5 Pillow==12.1.1 PyYAML==6.0.3
-          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund pyright@1.1.414
-          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-          echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+          scripts/setup-check "$RUNNER_TEMP/check"
+          echo "$RUNNER_TEMP/check/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/check/venv/bin" >> "$GITHUB_PATH"
       - name: 检查公开源码与合成素材
         run: scripts/check-public

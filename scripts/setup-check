@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Build the same disposable tool directory locally and on GitHub Actions.
+set -euo pipefail
+if [[ $# != 1 || -z ${1:-} ]]; then
+    echo "用法：scripts/setup-check 新目录" >&2
+    exit 2
+fi
+if [[ -e $1 || -L $1 ]]; then
+    echo "目标已存在，请指定新目录" >&2
+    exit 1
+fi
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+python3 -I -c 'import sys; sys.version_info >= (3, 10) or sys.exit("需要 Python 3.10+")'
+node -e 'if (parseInt(process.versions.node) < 22) throw Error("需要 Node.js 22+")'
+command -v npm >/dev/null || { echo "缺少 npm" >&2; exit 1; }
+mkdir -m 700 -- "$1"
+tools=$(cd -- "$1" && pwd)
+requirements="$root/requirements/check.txt"
+if python3 -I -c 'import ensurepip' 2>/dev/null; then
+    python3 -I -m venv "$tools/venv"
+    "$tools/venv/bin/python" -I -m pip install --only-binary=:all: -r "$requirements"
+elif command -v uv >/dev/null; then
+    uv venv --no-python-downloads --python "$(command -v python3)" "$tools/venv"
+    uv pip install --python "$tools/venv/bin/python" --only-binary=:all: -r "$requirements"
+else
+    echo "缺少 ensurepip，请安装与 Python 匹配的 venv 包或使用 uv。" >&2
+    exit 1
+fi
+npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund pyright@1.1.414
+printf 'export PATH=%q:%q:"$PATH"\n' "$tools/venv/bin" "$tools/node_modules/.bin"

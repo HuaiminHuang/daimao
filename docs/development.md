@@ -9,14 +9,14 @@
 ```sh
 git status --short --branch
 python3 -IB scripts/adapter-demo codex
-python3 -B -m unittest discover -s tests -p 'test_sessions.py'
+python3 -B -m unittest tests/desktop/test_sessions.py tests/desktop/test_codex_retry.py
 ```
 
 在演示输出里找 `contender`、`short` 和 `end`：两个会话一起处理，短调用更新文字，A 收尾后 B 继续。演示使用私有临时 Socket，不安装 Hooks。换成 `python3 -IB scripts/adapter-demo dsh` 可对照 DSH 的单轮规则。两边的预期结果见[适配器指南](adapters.md#十秒钟跑通接收端)。
 
 ## 准备开发和检查工具
 
-1. 安装 Bash、Git、Python 与 `venv`、Node.js 22+ 和 npm、含 `libvpx-vp9` 的 FFmpeg 与 `ffprobe`。用 `node --version` 核对主版本。按[贡献指南的临时环境命令](contributing.md#公开检查依赖)安装与 CI 一致的 Ruff、Pyright、Pillow 和 PyYAML，运行 `scripts/check-public`。同一终端继续开发可复用这套工具。
+1. 完整公开检查需要 Bash、Git、Python 3.10+ 与 `venv`、Node.js 22+ 和 npm、含 `libvpx-vp9` 的 FFmpeg 与 `ffprobe`。先用 `node --version` 核对主版本。按[贡献指南](contributing.md#公开检查依赖)用 `scripts/setup-check` 在新目录安装与 CI 一致的检查工具。只检查[仓库依赖方向](design.md#仓库结构与依赖)可直接运行 `python3 -B -m unittest tests/release/test_architecture.py`，仅需 Python 标准库。
 2. 改桌宠窗口时，使用系统 Python 安装 GTK 3 和 Cairo 绑定。Debian/Ubuntu 可用下方命令。`bin/daimao` 使用系统 Python，虚拟环境里的包对该入口不可见。
 
    ```sh
@@ -24,7 +24,7 @@ python3 -B -m unittest discover -s tests -p 'test_sessions.py'
      python3-pil fonts-noto-cjk xvfb xauth xdotool dbus-daemon bubblewrap
    /usr/bin/python3 -I -c 'import gi, cairo, PIL; gi.require_version("Gtk", "3.0"); gi.require_foreign("cairo")'
    DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
-     /usr/bin/python3 -B -m unittest discover -s tests -p test_codex_panel.py
+     /usr/bin/python3 -B -m unittest tests/desktop/test_codex_panel.py
    ```
 
    这组测试在独立显示器和临时配置中打开合成桌宠，覆盖设置、预览、并发提示与跳转。只在隔离显示里启用 `DAIMAO_XVFB`。有获授权的完整帧序列时，可按[桌宠启动说明](desktop.md#运行独立桌宠)单独试用。
@@ -35,7 +35,8 @@ python3 -B -m unittest discover -s tests -p 'test_sessions.py'
 | 目标 | 代码与验证 |
 | --- | --- |
 | 新增或排查助手事件 | 先查[协议](protocol.md)，核对 `daimao/listener.py` 收包和 `daimao/turn.py` 单轮规则，再看 `daimao/state.py` 怎样汇总会话。 |
-| 调整 Codex 反馈 | `daimao/reactions.py` 定义可配置范围；`daimao/motion.py` 控制切点；`daimao/reaction_editor.py` 独立预览。运行 `test_codex_reactions.py` 与 `test_codex_panel.py`。 |
+| 调整 Codex 反馈 | `daimao/reactions.py` 定义可配置范围；`daimao/motion.py` 控制切点；`daimao/panel/reaction_editor.py` 独立预览。运行 `test_codex_reactions.py` 与 `test_codex_panel.py`。 |
+| 调整宿主或制作流程 | 先看[依赖图](design.md#仓库结构与依赖)。传给桌宠的事件见[本机协议](protocol.md)；导出和安装共同使用的格式见 `daimao/contracts/`。 |
 | 新增测试 | 在 `tests/` 下按模块选目录，新功能单独建 `test_*.py` 或 `*.test.mjs`。用[测试说明](testing.md)里的命令按文件验证，最后跑 `scripts/check-public`。 |
 
 ## 可选：使用 OpenCode 技能
