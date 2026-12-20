@@ -7,7 +7,7 @@ import cairo  # pyright: ignore[reportMissingImports]
 from gi.repository import GLib, Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
 from .motion import SHOWS, Director
-from .panel import caption, combo, label, line
+from .panel_widgets import caption, combo, label, line
 from .reactions import MAX_TEXT, MODES, STATES, Rule, candidates, decode_rules, wording
 from .state import SessionRow, View, codex_label
 

@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -27,6 +28,121 @@ class PanelTest(unittest.TestCase):
         self.addCleanup(self.pet.close)
         self.assertTrue(hasattr(self.pet, "open_panel"))
         self.panel = self.pet.open_panel()
+
+    def tab(self, title):
+        return next(button for button in self.panel.tabs.get_children()
+                    if button.get_child().get_text().startswith(title))
+
+    def test_standalone_opens_actions_and_keeps_status_above_three_pages(self):
+        p = self.panel
+        self.assertTrue(p.search.get_mapped())
+        self.assertFalse(p.source.get_mapped())
+        self.assertIs(p.get_focus(), p.search)
+        self.tab("设置").clicked()
+        self.assertTrue(p.now.get_mapped())
+        self.assertFalse(p.search.get_mapped())
+        for control in (p.source, p.size, p.skin, p.scene):
+            self.assertTrue(control.get_mapped())
+        self.tab("会话").clicked()
+        self.assertTrue(p.now.get_mapped())
+        self.assertFalse(p.source.get_mapped())
+        self.assertTrue(p.thread_title.get_mapped())
+        self.assertIn("Codex", p.thread_title.get_text())
+        self.assertFalse(p.preview.get_mapped())
+        self.assertNotIn("回车点播", p.message.get_text())
+        self.tab("动作").clicked()
+        self.assertTrue(p.now.get_mapped())
+        self.assertIn("回车点播", p.message.get_text())
+        for control in (p.search, p.category, p.play, p.pin, p.mode):
+            self.assertTrue(control.get_mapped())
+
+    def test_only_codex_opens_on_sessions_by_default(self):
+        from daimao.desktop import Companion
+
+        for source in ("dsh", "codex"):
+            with self.subTest(source=source):
+                pet = Companion(Album(self.tmp / "art"), source)
+                try:
+                    p = pet.open_panel()
+                    self.assertEqual(p.preview.get_mapped(), source == "codex")
+                    self.assertEqual(p.search.get_mapped(), source == "dsh")
+                finally:
+                    pet.close()
+
+    def test_session_count_and_status_update_without_leaving_settings(self):
+        from test_sessions import A, B, packet
+
+        p, pet = self.panel, self.pet
+        self.tab("设置").clicked()
+        p.source.set_active_id("codex")
+        p.source.grab_focus()
+        focus = p.get_focus()
+        for data in (packet(A), packet(B), packet(B, "stopping")):
+            pet.tracker.feed(data, time.monotonic())
+        pet.refresh()
+        self.wait_for(lambda: pet.label in p.now.get_text())
+        self.assertTrue(p.source.get_mapped())
+        self.assertIs(p.get_focus(), focus)
+        self.assertIn("1", self.tab("会话").get_child().get_text())
+        self.tab("会话").clicked()
+        self.assertIn("最近记录 1", p.thread_title.get_text())
+        pet.tracker.feed(packet(A, "stopping"), time.monotonic())
+        self.wait_for(lambda: "最近记录 2" in p.thread_title.get_text())
+        self.assertIn("0", self.tab("会话").get_child().get_text())
+
+    def test_reopening_remembers_last_page_even_after_source_change(self):
+        self.tab("设置").clicked()
+        self.assertIs(self.pet.open_panel(), self.panel)
+        self.assertTrue(self.panel.source.get_mapped())
+        self.panel.destroy()
+        self.pet.bind("codex")
+        reopened = self.pet.open_panel()
+        self.assertTrue(reopened.source.get_mapped())
+        self.assertFalse(reopened.preview.get_mapped())
+        self.assertFalse((self.tmp / "daimao/preferences.json").exists())
+
+    def test_ctrl_f_returns_to_action_search_with_filters_intact(self):
+        from gi.repository import Gdk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+
+        p = self.panel
+        p.search.set_text("Wave")
+        p.category.set_active_id("互动")
+        for page in ("会话", "设置"):
+            self.tab(page).clicked()
+            event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+            event.keyval = Gdk.KEY_f
+            event.state = Gdk.ModifierType.CONTROL_MASK
+            p.emit("key-press-event", event)
+            self.assertTrue(p.search.get_mapped())
+            self.assertIs(p.get_focus(), p.search)
+            self.assertEqual(p.search.get_text(), "Wave")
+            self.assertEqual(p.category.get_active_id(), "互动")
+
+    def test_play_menu_opens_actions_during_task_but_disables_direct_play(self):
+        from test_sessions import A, packet
+
+        from daimao.desktop import LABEL
+
+        p, pet = self.panel, self.pet
+        self.tab("设置").clicked()
+        p.source.set_active_id("codex")
+        pet.tracker.feed(packet(A), time.monotonic())
+        self.wait_for(lambda: not p.play.get_sensitive())
+        x, y = pet.window.get_position()
+        scale = pet.window.get_scale_factor()
+        subprocess.run(["xdotool", "mousemove", str((x + pet.width // 2) * scale),
+                        str((y + LABEL + 130) * scale), "click", "3"], check=True, timeout=3)
+        self.wait_for(lambda: pet._popup is not None)
+        assert pet._popup is not None
+        menu = {item.get_label(): item for item in pet._popup.get_children()}
+        self.assertFalse(menu["快捷点播"].get_sensitive())
+        self.assertTrue(menu["点播动作"].get_sensitive())
+        catalog = {item.get_label(): item for item in menu["点播动作"].get_submenu().get_children()}
+        self.assertFalse(catalog["互动"].get_sensitive())
+        catalog["打开动作页…"].activate()
+        self.assertIs(pet.panel, p)
+        self.assertTrue(p.search.get_mapped())
+        self.assertFalse(p.play.get_sensitive())
 
     def test_find_play_and_pin(self):
         p = self.panel
@@ -66,6 +182,7 @@ class PanelTest(unittest.TestCase):
 
         p, pet = self.panel, self.pet
         p.source.set_active_id("codex")
+        self.tab("会话").clicked()
         with patch.object(Gtk, "show_uri_on_window", return_value=True) as launch:
             for data in (packet(A), packet(B), packet(B, "stopping")):
                 pet.tracker.feed(data, time.monotonic())
@@ -118,6 +235,7 @@ class PanelTest(unittest.TestCase):
 
         p, pet = self.panel, self.pet
         p.source.set_active_id("codex")
+        self.tab("会话").clicked()
         for data in (packet(A), packet(B), packet(C), packet(B, "permission"), packet(C, "stopping")):
             pet.tracker.feed(data, time.monotonic())
         pet.refresh()
@@ -136,6 +254,7 @@ class PanelTest(unittest.TestCase):
         create_index(self.tmp)
         with patch.dict(os.environ, CODEX_HOME=str(self.tmp)):
             p.source.set_active_id("codex")
+            self.tab("会话").clicked()
             assert isinstance(pet.tracker, CodexSessions)
             self.assertFalse(p.preview.get_active())
             p.preview.set_active(True)
@@ -167,6 +286,7 @@ class PanelTest(unittest.TestCase):
         create_index(self.tmp)
         with patch.dict(os.environ, CODEX_HOME=str(self.tmp)):
             p.source.set_active_id("codex")
+            self.tab("会话").clicked()
             self.pet.tracker.feed(packet(A), time.monotonic())
             p.preview.set_active(True)
             self.wait_for(lambda: any("检查报表" in b.get_accessible().get_name()
@@ -180,20 +300,63 @@ class PanelTest(unittest.TestCase):
             p.source.set_active_id("codex")
             self.assertFalse(p.sessions.get_children())
 
-    def test_recent_sessions_scroll_without_pushing_settings_off_screen(self):
+    def test_index_opens_only_on_visible_sessions_tab(self):
+        from test_sessions import A, packet
+        from test_thread_index import create_index
+
+        p, pet = self.panel, self.pet
+        create_index(self.tmp)
+        with (patch.dict(os.environ, CODEX_HOME=str(self.tmp)),
+              patch.object(sqlite3, "connect", wraps=sqlite3.connect) as connect):
+            p.source.set_active_id("codex")
+            self.tab("会话").clicked()
+            p.preview.set_active(True)
+            self.tab("动作").clicked()
+            pet.tracker.feed(packet(A), time.monotonic())
+            self.wait_for(lambda: "1" in self.tab("会话").get_child().get_text())
+            self.tab("设置").clicked()
+            pet.tracker.feed(packet(A, "stopping"), time.monotonic())
+            self.wait_for(lambda: "0" in self.tab("会话").get_child().get_text())
+            self.assertFalse(connect.called)
+            self.tab("会话").clicked()
+
+            def title():
+                return p.sessions.get_children()[0].get_accessible().get_name()
+
+            self.wait_for(lambda: "检查报表" in title())
+            self.tab("动作").clicked()
+            self.assertNotIn("检查报表", title())
+
+    def test_recent_sessions_scroll_independently_of_actions_and_settings(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
         from test_sessions import packet
 
         p = self.panel
         p.source.set_active_id("codex")
+        self.tab("会话").clicked()
         for n in range(20):
             self.pet.tracker.feed(packet(str(n)), time.monotonic())
             self.pet.tracker.feed(packet(str(n), "stopping"), time.monotonic())
         self.pet.refresh()
         p._sync()
         self.wait_for(lambda: p.sessions.get_children()[-1].get_allocated_height() > 1)
-        self.assertLess(p.thread_scroll.get_allocated_height(), p.get_allocated_height() // 2)
-        self.assertGreater(p.thread_scroll.get_vadjustment().get_upper(),
-                           p.thread_scroll.get_vadjustment().get_page_size())
+        sessions = p.thread_scroll.get_vadjustment()
+        sessions.set_value(80)
+        self.assertEqual(sessions.get_value(), 80)
+        self.tab("动作").clicked()
+        actions = p.viewport.get_vadjustment()
+        self.wait_for(lambda: actions.get_upper() > actions.get_page_size() + 40)
+        actions.set_value(40)
+        self.tab("设置").clicked()
+        extra = Gtk.Label(label="更多设置", height_request=800, visible=True)
+        p.settings_box.add(extra)
+        settings = p.source.get_ancestor(Gtk.ScrolledWindow).get_vadjustment()
+        self.wait_for(lambda: settings.get_upper() > settings.get_page_size() + 120)
+        settings.set_value(120)
+        self.tab("会话").clicked()
+        self.assertEqual(sessions.get_value(), 80)
+        self.assertEqual(actions.get_value(), 40)
+        self.assertEqual(settings.get_value(), 120)
 
     def test_keyboard_focus_stays_with_same_thread_during_parallel_updates(self):
         from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
@@ -201,6 +364,7 @@ class PanelTest(unittest.TestCase):
 
         p, pet = self.panel, self.pet
         p.source.set_active_id("codex")
+        self.tab("会话").clicked()
         for session in (A, B):
             pet.tracker.feed(packet(session), time.monotonic())
         pet.refresh()

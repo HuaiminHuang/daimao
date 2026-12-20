@@ -274,12 +274,18 @@ class Companion:
         if self.view.state == "idle" and not self.director.dragging:
             self.director.request(name)
 
-    def open_panel(self):
+    def open_panel(self, page=None):
         from .panel import Panel
 
+        def closed(panel):
+            setattr(self, "_panel_page", panel.pages.get_visible_child_name())
+            self.panel = None
+
         if self.panel is None:
-            self.panel = Panel(self, SOURCES)
-            self.panel.connect("destroy", lambda *_: setattr(self, "panel", None))
+            self.panel = Panel(self, SOURCES, page or getattr(self, "_panel_page", None))
+            self.panel.connect("destroy", closed)
+        elif page:
+            self.panel.pages.set_visible_child_name(page)
         self.panel.present()
         return self.panel
 
@@ -480,14 +486,16 @@ class Companion:
         from .panel import GROUPS
 
         catalog = Gtk.Menu()
-        button = item(menu, "点播动作")
-        button.set_sensitive(self.view.state == "idle")
-        button.set_submenu(catalog)
+        item(menu, "点播动作").set_submenu(catalog)
+        item(catalog, "打开动作页…", lambda: self.open_panel("actions"))
+        catalog.append(Gtk.SeparatorMenuItem())
         for title, names in GROUPS.items():
             entries = {k: label for k, label in shows.items() if k in names}
             if entries:
                 child = Gtk.Menu()
-                item(catalog, title).set_submenu(child)
+                category = item(catalog, title)
+                category.set_sensitive(self.view.state == "idle")
+                category.set_submenu(child)
                 for key, text in entries.items():
                     item(child, text, lambda k=key: self.play(k))
         menu.append(Gtk.SeparatorMenuItem())
