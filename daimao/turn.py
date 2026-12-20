@@ -147,6 +147,7 @@ class Tracker:
         self._hint_until = None
         self._pause = None
         self._attempt = None
+        self._attempt_numbers = {}
         self._ended_attempts = {}
 
     def _finish(self, result, now):
@@ -230,6 +231,9 @@ class Tracker:
         if kind in TERMINAL:
             self._finish(TERMINAL[kind], now)
             return
+        if "id" in event and kind in ("thinking", "step_end", "step_failed"):
+            if self._older_attempt(event["id"], kind == "thinking"):
+                return
         if kind in ("step_end", "step_failed"):
             self._end_attempt(event, now)
             return
@@ -251,6 +255,19 @@ class Tracker:
         self._pause = "stopping" if kind == "stopping" else None
         self._hint_until = now + _HINT if kind == "permission" else None
         self._last = now
+
+    def _older_attempt(self, identifier, starting):
+        # Only the numeric prefix of the same Codex request is ordered.
+        # Older senders' opaque IDs still pair by exact equality.
+        prefix, _, request = identifier.partition(":")
+        if not request or not prefix.isascii() or not prefix.isdecimal():
+            return False
+        number = int(prefix)
+        latest = self._attempt_numbers.get(request)
+        if latest is not None and (number < latest or starting and number == latest):
+            return True
+        remember(self._attempt_numbers, request, number)
+        return False
 
     def _end_attempt(self, event, now):
         # Async post-hooks can arrive after a retry or Stop. An end cannot
