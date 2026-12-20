@@ -64,13 +64,16 @@ class RandomIdleTest(unittest.TestCase):
         frames = self.play(30 * 30, packet(B, "stopping"))
         self.assertEqual([f.clip for f in frames if f.clip in ("SideIn", "Wave")], ["SideIn"] * 2)
 
-    def test_busy_at_due_breath_drops_the_opportunity(self):
+    def test_busy_at_due_breath_keeps_time_but_does_not_queue_a_show(self):
         self.play(22 * 30 + 11)
-        frames = self.play(30, packet(A), packet(A, "permission"))
-        frames += self.play(75, packet(A, "stopping"))
-        frames += self.play(22 * 30)
-        self.assertEqual({f.clip for f in frames}, {"Idle"})
-        self.assertTrue(any(f.clip != "Idle" for f in self.play(80)))
+        with patch("daimao.motion.choice", side_effect=min) as choose:
+            frames = self.play(30, packet(A), packet(A, "permission"))
+            frames += self.play(75, packet(A, "stopping"))
+            frames += self.play(5 * 30)
+            self.assertEqual({f.clip for f in frames}, {"Idle"})
+            choose.assert_not_called()
+            self.assertTrue(any(f.clip != "Idle" for f in self.play(80)))
+            choose.assert_called_once()
 
     def test_manual_plays_count_and_last_five_survive_round_boundary(self):
         shows = ("Wave", "Bow", "Caught", "Dance", "Look", "Pet", "Rub")

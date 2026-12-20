@@ -63,7 +63,7 @@ python3 -B -m unittest discover -s blender/motion -p test_ball.py
 
 ## 4. 让播放器看见新动作
 
-1. 在 [motion.py](../daimao/motion.py) 的 `SHOWS` 登记中文名，给 [panel.py](../daimao/panel.py) 的 `GROUPS` 加分类。`_QUIET` 只接收适合随机出现的小动作。长表演、大幅运镜和战斗保留给点播或常驻。
+1. 在 [motion.py](../daimao/motion.py) 的 `SHOWS` 登记中文名，给 [panel.py](../daimao/panel.py) 的 `GROUPS` 加分类。可用的限时行为自动加入[待机抽样](reactions.md)，需要验证整段时长和任务到来时的安全切点。
 2. 新版清单从 `python3 -B blender/motion/score.py` 生成。在新版本路径比较结果和差异，按[版本约定](versions.md)登记，保留已发布的旧合同。仅添加道具或调整曲线也要重新烘焙、渲染并重建各出口；帧数相同无法证明画面来自同一母版。
 3. 评审页自动使用 `SHOWS` 和 `MARKS`。要给第三方 dsh-pet 添加入口，更新 [dsh_pack.py](../blender/motion/dsh_pack.py) 及测试。Codex 和 DSH 内嵌图集有独立槽位和预算，不会自动增加行数。
 4. 先运行[公开检查](contributing.md)，再用有权使用的本地工程完成[重建与检查](../blender/README.md#v05-重建与检查)。半帧检查握点、双脚、耳尖和运镜；成片对照起势、接触、回正、跨段和打断后的姿态。正式产物与报告留在本地。
