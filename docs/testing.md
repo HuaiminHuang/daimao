@@ -46,7 +46,7 @@ DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
 
 第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.5`。第三项检查任务面板、搜索和常驻。各组可用 `GDK_SCALE=1` 和 `GDK_SCALE=2` 分别验证；大倍率下给 `xvfb-run` 加 `-s '-screen 0 2560x1800x24 -nolisten tcp'`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.5` 检查全部 PNG。
 
-正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.5`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。
+正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.5`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。另用 `DAIMAO_GTK_PLAYLIST` 指向完整的 V0.5 或 V0.4 目录，检查[逐项点播与唤醒](gtk-checks.md#逐项点播与唤醒)。
 
 ## 选测：真实宿主与图集
 

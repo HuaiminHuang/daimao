@@ -23,6 +23,23 @@ Xvfb 和私有 D-Bus，使用临时 HOME 和独立运行目录，每个缩放限
 测试只向 Codex 钩子脚本和 DSH 适配器注入合成事件，不启动助手或发送模型请求。
 其余[虚拟桌面测试](testing.md#选测独立桌宠)使用 `DAIMAO_XVFB=1`，其中 `test_session.py` 可用 `DAIMAO_TEST_ALBUM` 指定素材目录。
 
+## 逐项点播与唤醒
+
+要检查任务面板里的每一项，给[面板测试](../tests/test_panel.py)单独设置 `DAIMAO_GTK_PLAYLIST`，指向含清单和完整 PNG 的素材目录。**只在隔离的 Xvfb 上运行**。下面的命令为两个倍率分别创建虚拟屏幕和私有 D-Bus；测试用临时目录保存偏好，不接入助手。
+
+```sh
+for scale in 1 2; do
+  DAIMAO_XVFB=1 GDK_BACKEND=x11 GDK_SCALE="$scale" \
+  DAIMAO_GTK_PLAYLIST="$PWD/blender/local/v0.5" \
+    xvfb-run -a -s '-screen 0 2560x1800x24 -nolisten tcp' dbus-run-session -- \
+    python3 -B -m unittest discover -s tests -p test_panel.py -k PlaylistTest -v || exit 1
+done
+```
+
+画布宽 280 逻辑像素。测试按中文名查找并点播，在上一段中途点下一项，用 GTK `after-paint` 核对每次换帧的动作名和帧号。小跑要跑两圈再回头。最后进入打盹，熟睡一圈后把「挥爪」设为常驻，检查完整醒来动作、挥爪一轮以及下一轮首帧。
+
+每个倍率下，V0.5 的 43 项共 6646 帧，约 3 分 42 秒；将路径换成 `v0.4` 可复测 21 项、2046 帧。帧数和平均帧率计到醒来结束，不含额外的常驻挥爪。相同姿势的重复重绘只计一次，漏帧、错序或图像缓存超过 96 MiB 会报错。此项不截图，画面内容和透明区另用上面的拼图检查。
+
 ## 280 px 与高清入口
 
 执行 `bin/daimao install desktop` 后，应用菜单「呆猫」的「跟随 Codex（高清大图）」使用完整 PNG 序列，等效于 `bin/daimao run --source codex --size 280`。普通「跟随 Codex」不指定大小。V0.4 到 V0.5 可[更新同一受管菜单](versions.md#选择素材)。
