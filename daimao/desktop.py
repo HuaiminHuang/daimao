@@ -16,6 +16,7 @@ from .appearance import mat, tinted_png
 from .assets import SIZES, Album, data_home
 from .listener import Listener
 from .motion import SHOWS, Director
+from .reactions import wording
 from .state import CodexSessions, tracker_for
 
 gi.require_version("Gtk", "3.0")
@@ -264,6 +265,8 @@ class Companion:
         self._link = self._link_press = None
         self.view = self.tracker.view(monotonic())
         self.director.rebind(monotonic())
+        if source == "codex":
+            self.director.set_reactions(self.preferences.reactions)
         self._notice_until = 0.0
         self._hover = None
 
@@ -297,6 +300,8 @@ class Companion:
         prefs = replace(self.preferences, **changes)
         if changes.keys() & {"mode", "show", "interval"}:
             self.director.set_routine(prefs.mode, prefs.show, prefs.interval)
+        if "reactions" in changes and self.source == "codex":
+            self.director.set_reactions(prefs.reactions)
         self.preferences = prefs
         self.images.set_skin(prefs.skin)
         self.refresh()
@@ -337,10 +342,10 @@ class Companion:
             if self.frame and self.frame.clip == "Idle" and not self._popup and not self._press:
                 self.play("Caught")
             self._hover = 0.0
-        label = f"{SOURCES[self.source]} · {self.view.label}" if self.view.label else ""
+        label = wording(self.view, self.preferences.reactions) if self.source == "codex" else self.view.label
         self._link = self.view.link
-        if self._link and self.view.state != "stopping":
-            label = self.view.label
+        if label and (not self._link or self.view.state == "stopping"):
+            label = f"{SOURCES[self.source]} · {label}"
         self.label = self._notice if now < self._notice_until else label
         if now < self._notice_until:
             self._link = None

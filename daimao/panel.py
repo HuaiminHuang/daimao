@@ -128,6 +128,10 @@ class Panel(Gtk.Window):
         self.preview.set_active(prefs.codex_preview)
         self.preview.connect("toggled", lambda w: self._apply(codex_preview=w.get_active()))
         self.threads.add(line(self.thread_title, self.preview, expand=self.thread_title))
+        self.roles = label(dim=True)
+        self.roles.set_line_wrap(True)
+        self.roles.set_max_width_chars(32)
+        self.threads.add(self.roles)
         self._reader = ThreadPoolExecutor(max_workers=1)
         self._pending = None
         self._ids = {}
@@ -155,6 +159,10 @@ class Panel(Gtk.Window):
             widget.set_hexpand(True)
             grid.attach(label(title), i % 2 * 2, i // 2, 1, 1)
             grid.attach(widget, i % 2 * 2 + 1, i // 2, 1, 1)
+        from .reaction_editor import ReactionEditor
+
+        self.editor = ReactionEditor(pet, self._apply)
+        body.add(self.editor)
         body.add(Gtk.Separator())
         self.mode = combo("常驻模式", MODES, prefs.mode)
         self.interval = Gtk.SpinButton.new_with_range(5, 600, 5)
@@ -355,9 +363,12 @@ class Panel(Gtk.Window):
         self.thread_scroll.set_min_content_height(height + (visible - 1) * self.sessions.get_spacing())
 
     def _sync(self):
+        from .reaction_editor import roles
+
         pet = self.pet
         prefs = pet.preferences
         self._sync_threads()
+        self.roles.set_text(roles(pet.view, pet.director.transition))
         self.syncing = True
         self.source.set_active_id(pet.source)
         self.size.set_active_id(str(pet.size))

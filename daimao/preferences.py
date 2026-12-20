@@ -4,11 +4,12 @@ import json
 import os
 import stat
 import tempfile
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from .appearance import SCENES, SKINS
 from .motion import SHOWS, available_shows, validate_routine
+from .reactions import Rule, decode_rules
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +20,7 @@ class Preferences:
     show: str | None = None
     interval: int = 30
     codex_preview: bool = False
+    reactions: dict[str, Rule] = field(default_factory=dict)
 
 
 def _path():
@@ -43,11 +45,16 @@ def load(lengths):
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > 4096:
                 return Preferences()
-            prefs = Preferences(**json.loads(stream.read(4097)))
+            data = json.loads(stream.read(4097))
+            if not isinstance(data, dict):
+                return Preferences()
+            shows = available_shows(lengths)
+            data["reactions"] = decode_rules(data.get("reactions"), shows)
+            prefs = Preferences(**data)
         if prefs.skin not in SKINS or prefs.scene not in SCENES or type(prefs.codex_preview) is not bool:
             return Preferences()
         validate_routine(SHOWS, prefs.mode, prefs.show, prefs.interval)
-        if prefs.show and prefs.show not in available_shows(lengths):
+        if prefs.show and prefs.show not in shows:
             # A previous album can still use the same colours and mat. Keep
             # the original pin on disk until the user saves a new preference.
             return replace(prefs, mode="random", show=None)
@@ -64,6 +71,8 @@ def save(prefs):
         tmp = Path(output.name)
         try:
             data = asdict(prefs)
+            if not prefs.reactions:
+                del data["reactions"]
             if not prefs.codex_preview:
                 # Earlier releases reject unknown keys.
                 del data["codex_preview"]

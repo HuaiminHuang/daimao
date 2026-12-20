@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from random import choice, uniform
 
+from .reactions import Reactions
 from .state import View
 
 FPS = 30
@@ -166,6 +167,8 @@ class Director:
 
     def rebind(self, now):
         """Forget the previous assistant, preserving the pose already on screen."""
+        self.set_reactions({})
+        self.transition = None
         self._manual = None
         # Finish the current side shot, then take SideOut at its next splice.
         self._profile = len(_PROFILE) - 2 if self._clip in _PROFILE[:-1] else 0
@@ -178,6 +181,9 @@ class Director:
         self._sleep = False
         self._recent = ()
         self._next_idle = now + uniform(22, 42) if self.mode == "random" else None
+
+    def set_reactions(self, rules):
+        self._reactions = Reactions(rules)
 
     def set_routine(self, mode, show=None, interval=30):
         validate_routine(self.shows, mode, show, interval)
@@ -274,6 +280,7 @@ class Director:
         self._index = 0
 
     def _neutral(self, goal, view):
+        goal = self._reactions.start(goal)
         self._next_idle = None
         if goal in _QUIET:
             self._recent = (*self._recent[-1:], goal)
@@ -312,10 +319,18 @@ class Director:
         # Preserve normal clock jitter. After a stall resume from the visible
         # pose instead of skipping the intermediate frames in a single paint.
         self._fraction += elapsed * FPS
-        goal = self._goal(view, now)
+        default = self._goal(view, now)
+        goal = self._reactions.goal(view, default, self.dragging)
         if self._fraction >= 1 - 1e-7:
             self._fraction = self._fraction - 1 if self._fraction < 2 else 0.0
             self._step(goal, view)
         elif self._clip == "Idle" and goal != "Idle" and self._index == 0:
             self._neutral(goal, view)
+        self.transition = None
+        activity = view.activity or view.state
+        if not self.dragging and activity in ("working", "thinking"):
+            if activity == "working" and default != "Working":
+                self.transition = "delay"
+            elif not self._reactions.matches(activity, goal, self._clip, entry(goal)):
+                self.transition = "cut"
         return Frame(self._clip, self._index + 1)
