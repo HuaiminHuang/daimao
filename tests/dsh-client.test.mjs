@@ -69,8 +69,14 @@ async function provider(t, custom) {
       ]) response.write(`data: ${JSON.stringify(event)}\n\n`)
       response.end()
     }
-    if (data.tools?.length) pending.push({ reply, messages: data.messages, stream: data.stream })
-    else reply()
+    if (!data.tools?.length) return reply()
+    const refuse = () => {
+      response.writeHead(400, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({
+        type: 'error', error: { type: 'invalid_request_error', message: 'Offline refusal' },
+      }))
+    }
+    pending.push({ reply, refuse, messages: data.messages, stream: data.stream })
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -81,16 +87,20 @@ async function provider(t, custom) {
       await t.waitFor(() => assert.ok(release), { timeout: 3000 })
       release()
     },
-    async reply(...args) {
+    async nextRequest() {
       await t.waitFor(() => assert.equal(pending.length, 1), { timeout: 8000 })
       const request = pending.shift()
       if (custom) {
         assert.equal(request.stream, true)
         // The Harness can append context messages after the user's own text.
         assert.ok(request.messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes('Offline test')))
-        if (!args.length) {
-          assert.ok(request.messages.some(m => m.role === 'tool' && JSON.stringify(m.content).includes('Test blue')))
-        }
+      }
+      return request
+    },
+    async reply(...args) {
+      const request = await this.nextRequest()
+      if (custom && !args.length) {
+        assert.ok(request.messages.some(m => m.role === 'tool' && JSON.stringify(m.content).includes('Test blue')))
       }
       request.reply(...args)
     },
@@ -139,7 +149,7 @@ function companion(t, env, album) {
         throw new Error(`GTK missed ${target}: ${painted.join(', ')}`)
       }
       assert.ok(painted.includes(target), `GTK stopped: ${cleaned(errors)}`)
-      painted.splice(0, painted.indexOf(target) + 1)
+      return painted.splice(0, painted.indexOf(target) + 1).map(line => JSON.parse(line))
     },
     async close() {
       child.stdin.end()
@@ -148,7 +158,7 @@ function companion(t, env, album) {
   }
 }
 
-async function firstTurn(page, root, local, key, custom, gtk) {
+async function openWorkspace(page, root, custom) {
   const workspace = join(root, 'workspace')
   await mkdir(workspace)
   const input = page.locator('[data-composer-input][contenteditable="true"]').first()
@@ -163,11 +173,25 @@ async function firstTurn(page, root, local, key, custom, gtk) {
   }
   await page.getByRole('dialog').first().waitFor({ state: 'hidden' })
   if (custom) await page.getByText('Local Chat', { exact: true }).first().waitFor()
-  await gtk?.expect(0, 'Idle', '')
+  return input
+}
+
+async function visiblePose(page, clip, state = clip.toLowerCase()) {
+  const canvas = page.locator(`canvas[data-daimao="${state}"][data-clip="${clip}"]`)
+  await canvas.waitFor({ state: 'visible', timeout: 7500 })
+  // A transparent canvas can have a visible bounding box and a correct label.
+  const opaque = await canvas.evaluate(c => {
+    const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    return pixels.filter((v, i) => i % 4 === 3 && v === 255).length
+  })
+  assert.ok(opaque > 1000, `${clip}: only ${opaque} opaque pixels`)
+}
+
+async function firstTurn(page, input, local, key, gtk) {
   await input.fill('Offline test')
   await input.press('Enter')
   const pet = async (clip, state = clip.toLowerCase()) => {
-    await page.locator(`canvas[data-daimao="${state}"][data-clip="${clip}"]`).waitFor({ state: 'visible' })
+    await visiblePose(page, clip, state)
     const labels = { thinking: '处理中', working: '正在执行', waiting: '等待回答', done: '本轮已完成' }
     await gtk?.expect(1, clip, state === 'idle' ? '' : `DSH · ${labels[state]}`)
     if (process.env.DAIMAO_UI_PROOF) {
@@ -192,17 +216,66 @@ async function firstTurn(page, root, local, key, custom, gtk) {
   await pet('Done')
   await page.getByText('Local response', { exact: true }).first().waitFor()
   await pet('Idle')
-  await input.fill('Unsent draft')
-  assert.ok(await input.evaluate(e => e.contains(document.activeElement) && e.textContent.includes('Unsent draft')))
+  return 'Idle → Thinking → Working → Groove → Waiting → Thinking → Done → Idle'
 }
 
-for (const [key, bin, custom] of [
-  ['DSH_SOURCE', 'apps/cli/lib/bin.js'],
-  ['DSH_CLI_MODULES', '@deepseek-ai/dsh/lib/bin.js'],
-  ['DSH_CLI_MODULES', '@deepseek-ai/dsh/lib/bin.js', true],
-]) {
-  const label = custom ? `${key}-custom` : key
-  test(`Daimao visible on launch and follows a local turn (${label})`, {
+async function recovery(page, input, local, key, gtk) {
+  const canvas = page.locator('canvas[data-daimao]')
+  // A wrong result could finish before the next Idle assertion. Record both
+  // the requested state and the action actually shown, including during Stop.
+  const trace = await canvas.evaluateHandle(c => {
+    const states = new Set(), clips = new Set()
+    const observer = new MutationObserver(() => {
+      states.add(c.dataset.daimao)
+      clips.add(c.dataset.clip)
+    })
+    observer.observe(c, { attributes: true, attributeFilter: ['data-daimao', 'data-clip'] })
+    return () => {
+      const result = [[...states], [...clips]]
+      states.clear()
+      clips.clear()
+      return result
+    }
+  })
+  // Every accepted turn advances the GTK celebration cycle, even a failed one.
+  for (const [serial, web, native, label] of [
+    [1, 'Error', 'Error', '本轮出错'],
+    [2, 'Done', 'Clear', '本轮已完成'],
+    [3, null, null, '已中断'],
+    [4, 'Done', 'Photo', '本轮已完成'],
+  ]) {
+    await input.fill(`Offline test ${serial}`)
+    await input.press('Enter')
+    const request = await local.nextRequest()
+    await visiblePose(page, 'Thinking')
+    await gtk?.expect(serial, 'Thinking', 'DSH · 处理中')
+    if (serial === 1) request.refuse()
+    else if (serial === 3) await page.getByRole('button', { name: /^stop(?: generating)?$/i }).click()
+    else request.reply()
+    if (web) await visiblePose(page, web)
+    if (web === 'Done') await page.getByText('Local response', { exact: true }).nth(serial / 2 - 1).waitFor()
+    if (process.env.DAIMAO_UI_PROOF && web) {
+      await canvas.screenshot({ path: join(process.env.DAIMAO_UI_PROOF, `${key}-${serial}-${web}.png`) })
+    }
+    await visiblePose(page, 'Idle')
+    const [states, clips] = await trace.evaluate(read => read())
+    assert.deepEqual(states.filter(s => ['done', 'error', 'waiting'].includes(s)), web ? [web.toLowerCase()] : [])
+    assert.deepEqual(clips.filter(c => ['Done', 'Error'].includes(c)), web ? [web] : [])
+    if (gtk) {
+      const rows = await gtk.expect(serial, 'Idle', '')
+      assert.ok(rows.every(([id]) => id === serial))
+      const actions = rows.map(([, clip]) => clip).filter(c => ['Done', 'Error', 'Clear', 'Photo'].includes(c))
+      assert.deepEqual([...new Set(actions)], native ? [native] : [])
+      const labels = rows.map(([, , text]) => text).filter(s => s && s !== 'DSH · 处理中')
+      assert.deepEqual([...new Set(labels)], [`DSH · ${label}`])
+    }
+  }
+  return 'refusal → idle → success → idle → cancellation → idle → success → idle'
+}
+
+function clientTest(key, bin, custom, title, scenario) {
+  const label = (custom ? `${key}-custom` : key) + (scenario === recovery ? '-recovery' : '')
+  test(`Daimao ${title} (${label})`, {
     skip: !(modules && process.env[key] && process.env.DAIMAO_UI_CHROMIUM),
     timeout: 65000,
   }, async t => {
@@ -282,11 +355,15 @@ for (const [key, bin, custom] of [
         }, stamp)
         const gtk = album ? companion(t, env, album) : null
         try {
-          await firstTurn(page, root, local, label, custom, gtk)
+          const input = await openWorkspace(page, root, custom)
+          await gtk?.expect(0, 'Idle', '')
+          const actions = await scenario(page, input, local, label, gtk)
+          if (gtk) t.diagnostic(`Web and GTK: ${actions}`)
+          await input.fill('Unsent draft')
+          assert.ok(await input.evaluate(e => e.contains(document.activeElement) && e.textContent.includes('Unsent draft')))
         } finally {
           await gtk?.close()
         }
-        if (gtk) t.diagnostic('Web and GTK: Idle → Thinking → Working → Groove → Waiting → Thinking → Done → Idle')
         assert.deepEqual(errors, [])
       } catch (error) {
         t.diagnostic(`Plugin fetched: ${fetched}, page errors: ${JSON.stringify(errors)}, local requests: ${local.pending.length}`)
@@ -303,4 +380,13 @@ for (const [key, bin, custom] of [
       try { await closed } finally { clearTimeout(timer) }
     }
   })
+}
+
+for (const [key, bin, custom] of [
+  ['DSH_SOURCE', 'apps/cli/lib/bin.js'],
+  ['DSH_CLI_MODULES', '@deepseek-ai/dsh/lib/bin.js'],
+  ['DSH_CLI_MODULES', '@deepseek-ai/dsh/lib/bin.js', true],
+]) {
+  clientTest(key, bin, custom, 'visible on launch and follows a local turn', firstTurn)
+  clientTest(key, bin, custom, 'recovers after a refusal and a cancellation', recovery)
 }

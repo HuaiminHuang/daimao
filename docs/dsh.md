@@ -71,6 +71,21 @@ DSH_CLI_MODULES=/path/to/cli/node_modules node --test tests/dsh-web.test.mjs
 - `tests/test_dsh_desktop_host.py`：通过 `DAIMAO_DSH_DESKTOP_ROOT` 指向准备好的 Linux 构建，`DAIMAO_DSH_DESKTOP_GUI=1` 启用 Electron 场景，同时核对观察器输出的会话、轮次、事件和序号。
 - `tests/dsh.test.mjs`、`tests/test_state.py` 覆盖问答分类、审批、并发、乱序和会话恢复；`tests/test_dsh.py`、`tests/test_dsh_entry.py` 覆盖安装撤销和偏好保护。未提供可选宿主环境时，跳过的测试不计入验收。
 
+### 出错和中断后再发起一轮
+
+[Web 客户端测试](../tests/dsh-client.test.mjs)对每个入口分别运行工具问答和四轮恢复两个场景，各用一个全新的临时配置。按下节设置好环境变量后，可用 `node --test --test-name-pattern=recovers tests/dsh-client.test.mjs` 单独运行恢复场景。省略 `DAIMAO_DSH_GTK_ALBUM` 时只核对 Web。
+
+恢复场景在同一会话连续提交四次。每轮先看到托腮，结束后等到待机才提交下一轮。两个场景都在动作检查点读取画布，要求超过 1000 个完全不透明的像素，防止空画布只凭标签通过。恢复场景还记录期间出现过的结果状态和动作，防止把「误报成功后又回到待机」当作中断通过。
+
+| 轮次 | 操作 | Web 画布 | 独立桌宠（可选） |
+|---|---|---|---|
+| 1 | 本地模型服务返回 HTTP 400 | `Error` | 本轮出错，`Error` |
+| 2 | 新请求正常回复 | `Done` | 本轮已完成，击掌 `Clear` |
+| 3 | 请求尚未返回时点击宿主的停止按钮 | 无成功或出错动作 | 已中断，无成功或出错动作 |
+| 4 | 再发新请求并正常回复 | `Done` | 本轮已完成，合照 `Photo` |
+
+独立桌宠按接纳的[轮次序号](reactions.md#执行与收势)轮换庆祝动作。出错和中断也占序号。结束后检查输入框仍能接受草稿；测试不会发送这份草稿。
+
 ### 同一轮同时看 Web 和独立桌宠
 
 在 Web 客户端测试上加 `DAIMAO_DSH_GTK_ALBUM`，指向同一版的完整 PNG、清单与 `dsh-ui/animation.webp`。还需[桌宠依赖](desktop.md#运行独立桌宠)、`xvfb-run`、`xauth` 和 `dbus-run-session`。例如：
@@ -83,7 +98,7 @@ DAIMAO_DSH_GTK_ALBUM=/path/to/v0.5 \
   node --test tests/dsh-client.test.mjs
 ```
 
-Web 客户端加载窗口内 UI 和观察器。测试在同一个临时运行目录启动[独立桌宠](../tests/dsh_companion.py)，使用私有 Xvfb 和 D-Bus。宿主发起一轮，测试只在网页输入和回答。独立桌宠的任务信号全部来自观察器。每一步都等两个窗口分别出现对应动作：
+Web 客户端加载窗口内 UI 和观察器。测试在同一个临时运行目录启动[独立桌宠](../tests/dsh_companion.py)，使用私有 Xvfb 和 D-Bus。独立桌宠的任务信号全部来自观察器。工具问答场景只在网页输入和回答，每一步都等两个窗口分别出现对应动作：
 
 `待机 → 处理 → 踏步 → 变奏 → 等待回答 → 恢复处理 → 完成 → 待机`。
 

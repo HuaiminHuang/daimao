@@ -68,7 +68,7 @@ DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 | `test_dsh.py`、`dsh.test.mjs` | 前者用 `DSH_APP_BOOT` 指向构建后的 app-boot JS，后者用 `DSH_SOURCE` 指向已构建的 DSH 源码根目录。 |
 | `dsh-web.test.mjs` | 设置 `DSH_SOURCE` 或 `DSH_CLI_MODULES`（包含 `@deepseek-ai/dsh` 的 `node_modules`），用 `bwrap` 检查[原生 Web 观察器](dsh.md#离线-web-集成验收)。 |
 | `dsh-ui.test.mjs` | `DAIMAO_UI_MODULES` 指向含 React 18、React DOM 和 Playwright 的 `node_modules`。按 [UI 验证](dsh-ui.md#离线验证)在 Xvfb 运行；可用 `DAIMAO_ASSETS` 指向含 `dsh-ui/animation.webp` 的目录。 |
-| `dsh-client.test.mjs` | Web 入口变量任选其一，另设 `DAIMAO_UI_MODULES`（需 Playwright）和 `DAIMAO_UI_CHROMIUM`（浏览器路径）。用本地模拟服务驱动真实 Web 客户端。再设 `DAIMAO_DSH_GTK_ALBUM` 可[核对同一轮在 Web 和独立桌宠上的动作](dsh.md#同一轮同时看-web-和独立桌宠)。 |
+| `dsh-client.test.mjs` | Web 入口变量任选其一，另设 `DAIMAO_UI_MODULES`（需 Playwright）和 `DAIMAO_UI_CHROMIUM`（浏览器路径）。用本地模拟服务验证工具问答和[出错、中断后的下一轮](dsh.md#出错和中断后再发起一轮)。再设 `DAIMAO_DSH_GTK_ALBUM` 可[核对同一轮在 Web 和独立桌宠上的动作](dsh.md#同一轮同时看-web-和独立桌宠)。 |
 | `test_dsh_desktop_host.py` | `DAIMAO_DSH_DESKTOP_ROOT` 指向[已构建的 Linux 源码树](dsh-desktop.md)。观察器测试需 `bwrap`，另设 `DAIMAO_DSH_DESKTOP_GUI=1` 才运行 Electron。 |
 
 真实 DSH Web 客户端和 Electron 测试会重建子进程环境，请将完整素材放在 `blender/local/v0.5`，包括 `dsh-ui/animation.webp`。Web 与独立桌宠一起测时，两者都采用 `DAIMAO_DSH_GTK_ALBUM` 指定的目录。详见 [DSH GUI 测试范围](dsh.md#真实宿主-gui-冒烟范围)。
