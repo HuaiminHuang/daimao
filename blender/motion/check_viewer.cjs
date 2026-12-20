@@ -1,10 +1,14 @@
 // Run against the complete offline review page, at normal playback speed.
+// --from-first-frame measures playback after preloading; the default checks immediate autoplay.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const {pathToFileURL} = require('node:url');
+const {parseArgs} = require('node:util');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+
+const {values} = parseArgs({options:{'from-first-frame':{type:'boolean',default:false}}});
 
 async function check(browser) {
   const page = await browser.newPage({offline:true});
@@ -18,7 +22,7 @@ async function check(browser) {
   if (fs.existsSync(source)) assert.deepEqual(manifest,JSON.parse(fs.readFileSync(source,'utf8')));
   assert(await page.locator('#mode button:last-child').isEnabled(),'Missing continuous track');
   await page.waitForFunction(() => document.querySelector('video').readyState >= 2);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async fromFirstFrame => {
     const {fps,clips,sequence} = JSON.parse(document.querySelector('#manifest').textContent);
     let total = 0;
     const starts = sequence.map(name => {
@@ -28,7 +32,7 @@ async function check(browser) {
     });
     const video = document.querySelector('video');
     const frames = [], gaps = [], cuts = [], events = [];
-    let id, last, loads = 0;
+    let id, last, firstPaused, loads = 0;
     function frame(now, {mediaTime,expectedDisplayTime}) {
       const n = Math.round(mediaTime*fps);
       if (last !== undefined) {
@@ -39,6 +43,13 @@ async function check(browser) {
       frames.push(n);
       last = expectedDisplayTime;
       id = video.requestVideoFrameCallback(frame);
+      if (frames.length === 1) firstPaused = video.paused && video.currentTime === 0;
+      if (fromFirstFrame && frames.length === 1) {
+        // The compositor may present frame zero before the next frame is ready.
+        const resume = () => document.querySelector('#play').click();
+        if (video.readyState >= video.HAVE_FUTURE_DATA) resume();
+        else video.addEventListener('canplay',resume,{once:true});
+      }
     }
     video.addEventListener('loadstart', () => {
       loads++;
@@ -55,22 +66,27 @@ async function check(browser) {
         resolve();
       });
       document.querySelector('#mode button:last-child').click();
+      if (video.paused || video.playbackRate !== 1) throw Error('Expected normal-speed autoplay');
+      // Hold the new source at zero until its first actual frame callback.
+      if (fromFirstFrame) video.pause();
       if (document.querySelector('#repeat').getAttribute('aria-pressed') === 'true')
         document.querySelector('#repeat').click();
     });
     const quality = video.getVideoPlaybackQuality();
-    return {total,loads,events,callbacks:frames.length, duration:video.duration,
+    return {total,loads,events,firstPaused,callbacks:frames.length, duration:video.duration,
       first:frames[0],last:frames.at(-1),cuts:cuts.length,
       discontinuities:frames.filter((n,i) => i && n !== frames[i-1]+1).length,
       dropped:quality.droppedVideoFrames,decoded:quality.totalVideoFrames,
       maxGapMs:Math.max(...gaps),maxCutMs:Math.max(...cuts),
       p95Ms:gaps.sort((a,b) => a-b)[Math.floor(gaps.length*.95)]};
-  });
+  },values['from-first-frame']);
   console.log(browser.version(),result);
   assert.deepEqual(errors,[]);
   assert.equal(result.loads,1);
   assert.deepEqual(result.events,[]);
+  assert.equal(result.firstPaused,values['from-first-frame']);
   assert(Math.abs(result.duration-result.total/manifest.fps) <= .001);
+  assert.equal(result.decoded,result.total);
   assert.equal(result.callbacks,result.total);
   assert.equal(result.first,0);
   assert.equal(result.last,result.total-1);

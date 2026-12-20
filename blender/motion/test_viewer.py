@@ -135,7 +135,7 @@ class ViewerTest(unittest.TestCase):
     def test_check_short_repeated_sequence(self):
         self.make_media("color")
         self.build()
-        subprocess.run(["node", self.script.with_name("check_viewer.cjs")],
+        subprocess.run(["node", self.script.with_name("check_viewer.cjs"), "--from-first-frame"],
                        env=dict(os.environ, DAIMAO_ASSETS=str(self.root)), check=True, timeout=30)
 
     @unittest.skipUnless(os.getenv("VIEWER_BROWSER"), "optional isolated headless playback")
