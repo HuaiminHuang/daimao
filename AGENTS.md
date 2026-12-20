@@ -10,3 +10,17 @@
 运行 `scripts/check-public`，按[测试说明](docs/testing.md)补跑受影响的选测。GUI 自动化使用隔离显示与测试配置。交付时列出通过、跳过和仍需人工确认的部分。
 
 提交和发布遵循[贡献指南](docs/contributing.md)。仅暂存本次涉及的公开文件。角色素材、参考片、母版、截图、个人路径、配置与凭据留在本地；公开说明使用原创示意图和合成数据。
+
+## Agent skills
+
+### Issue tracker
+
+需求、工单、依赖和评审追溯使用 GitHub Issues。见[操作约定](docs/agents/issue-tracker.md)。
+
+### Triage labels
+
+分诊、流转和关闭工单时使用[标签表](docs/agents/triage-labels.md)。
+
+### Domain docs
+
+探索、命名或重构前，按[领域文档](docs/agents/domain.md)核对术语与决策。
