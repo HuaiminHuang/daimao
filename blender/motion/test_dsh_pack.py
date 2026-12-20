@@ -1,13 +1,15 @@
-"""Exercise the CLI with only synthetic RGBA frames, never the production renders."""
+"""Check the release CLI and encode short reels using only synthetic RGBA frames."""
 
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 NAMES = set(
     "Idle Look Thinking Working Waiting Done Walk Wave Caught Pet Drag "
@@ -18,6 +20,29 @@ NAMES = set(
 )
 
 
+class ManifestTest(unittest.TestCase):
+    def test_cli_rejects_wrong_release_or_incomplete_manifest_before_reading_frames(self):
+        script = Path(__file__).resolve().with_name("dsh_pack.py")
+        albums = script.parents[2] / "daimao/albums"
+        current = json.loads((albums / "v0.5.json").read_text())
+        short = json.loads((albums / "v0.5.json").read_text())
+        next(row for row in short["clips"] if row["name"] == "Groove")["frames"] = 31
+        missing = {**current, "clips": [r for r in current["clips"] if r["name"] != "WorkLand"]}
+        no_kind = json.loads((albums / "v0.5.json").read_text())
+        del next(row for row in no_kind["clips"] if row["name"] == "Working")["kind"]
+        old = json.loads((albums / "v0.4.json").read_text())
+        for data, message in ((short, "invalid clip: Groove"), (missing, "incomplete clip list"),
+                              (no_kind, "invalid clip: Working"), (old, "v0.5"), (current, "0001.png")):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "manifest.json").write_text(json.dumps(data))
+                result = subprocess.run([sys.executable, script], cwd=root, capture_output=True,
+                                        env=dict(os.environ, DAIMAO_ASSETS=tmp), text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertFalse((root / "dsh-pet").exists())
+
+
 class PackTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -26,18 +51,10 @@ class PackTest(unittest.TestCase):
         self.pack = self.root / "dsh-pet"
         self.media = self.pack / "daimao-animation"
         self.config = self.pack / "daimao-config.json"
-        source = Path(__file__).resolve().parent
-        self.script = source / "dsh_pack.py"
+        with patch.dict(os.environ, DAIMAO_ASSETS=str(self.root)):
+            self.packager = runpy.run_path(str(Path(__file__).with_name("dsh_pack.py")))
         names = NAMES - {"Side"} | {"SideIn", "SideRun", "SideLook", "SideOut", "Groove"}
-        manifest = dict(fps=30, clips=[])
-        for name in sorted(names):
-            kind = "once"
-            if name in {"Working", "Groove", "Idle", "Walk"}:
-                kind = "loop"
-            if name in {"Drag", "Thinking", "Waiting", "Sleep", "SideRun", "SideLook"}:
-                kind = "hold"
-            manifest["clips"].append(dict(name=name, kind=kind, frames=32 if name in {"Working","Groove"} else 2))
-        (self.root / "manifest.json").write_text(json.dumps(manifest))
+        self.lengths = {name: 32 if name in {"Working", "Groove"} else 2 for name in names}
         for i, x in enumerate((128, 384), 1):
             subprocess.run(
                 [
@@ -60,24 +77,16 @@ class PackTest(unittest.TestCase):
                 ],
                 check=True,
             )
-        for clip in manifest["clips"]:
-            name = clip["name"]
+        for name, count in self.lengths.items():
             folder = self.root / "frames" / name
             folder.mkdir(parents=True)
-            for i in range(clip["frames"]):
+            for i in range(count):
                 src = 2 if name == "Groove" else 1 if name == "Working" else i + 1
                 shutil.copy(self.root / f"{src:04}.png", folder / f"{i+1:04}.png")
 
-    def run_pack(self, ok=True):
-        result = subprocess.run(
-            [sys.executable, self.script],
-            cwd=self.root,
-            env=dict(os.environ, DAIMAO_ASSETS=str(self.root)),
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode == 0, ok, result.stderr)
-        return result.stderr
+    def run_pack(self):
+        jobs = self.packager["_plan_reels"](self.lengths)
+        self.packager["_encode_reels"](jobs)
 
     def test_native_mapping_and_complete_media(self):
         self.run_pack()
@@ -195,20 +204,23 @@ class PackTest(unittest.TestCase):
 
     def test_missing_first_frame_aborts(self):
         (self.root / "frames/Idle/0001.png").unlink()
-        self.assertIn("Idle/0001.png", self.run_pack(False))
+        with self.assertRaisesRegex(FileNotFoundError, "Idle/0001.png"):
+            self.run_pack()
         self.assertFalse(self.config.exists())
 
     def test_refuse_unrelated_files(self):
         self.media.mkdir(parents=True)
         (self.media / "old.webm").touch()
-        self.assertIn("old.webm", self.run_pack(False))
+        with self.assertRaisesRegex(ValueError, "old.webm"):
+            self.run_pack()
         self.assertFalse(self.config.exists())
 
     def test_refuse_redirected_pack(self):
         other = self.root / "other"
         other.mkdir()
         self.pack.symlink_to(other)
-        self.run_pack(False)
+        with self.assertRaisesRegex(ValueError, "Unexpected package link"):
+            self.run_pack()
         self.assertFalse(list(other.iterdir()))
 
 

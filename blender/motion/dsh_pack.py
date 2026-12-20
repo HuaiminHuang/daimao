@@ -10,10 +10,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from daimao.release import LOCAL_ROOT
+from daimao.motion import FPS, WORK_CYCLE
+from daimao.release import LOCAL_ROOT, parse_album
 
 ROOT = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)
-FPS = 30
 PACK = ROOT / "dsh-pet"
 MEDIA = PACK / "daimao-animation"
 CONFIG = PACK / "daimao-config.json"
@@ -50,7 +50,7 @@ ANIMATIONS = {
 # change and the next front-facing animation must live inside the file.
 REELS = {
     "Side": ["SideIn", "SideRun", "SideRun", "SideLook", "SideOut"],
-    "Working": ["Working", "Working", "Groove"],
+    "Working": WORK_CYCLE,
 }
 CONFIG_DATA = {
     "pets": [
@@ -103,10 +103,11 @@ def references(a):
 
 
 def plan():
-    data = json.loads((ROOT / "manifest.json").read_text(encoding="utf8"))
-    clips = {c["name"]: c for c in data["clips"]}
-    if data["fps"] != FPS or len(clips) != len(data["clips"]):
-        raise ValueError(f"Expected {FPS} fps and unique clip names")
+    _, lengths = parse_album((ROOT / "manifest.json").read_text(encoding="utf8"), for_export=True)
+    return _plan_reels(lengths)
+
+
+def _plan_reels(lengths):
     names = references(ANIMATIONS)
     for directory, allowed in [(PACK, {CONFIG, MEDIA}), (MEDIA, {MEDIA / f"{n}.webm" for n in names})]:
         if directory.is_symlink():
@@ -119,19 +120,8 @@ def plan():
     for name in sorted(names):
         frames = []
         for part in REELS.get(name, [name]):
-            clip = clips[part]
-            count = clip["frames"]
-            if type(count) is not int or count < 1:
-                raise ValueError(f"Invalid frame count: {part}")
-            if part in ("Working", "Groove") and clip["kind"] != "loop":
-                raise ValueError(f"Expected loop: {part}")
-            if (
-                part in ("Drag", "Thinking", "Waiting", "Sleep", "SideRun", "SideLook")
-                and clip["kind"] != "hold"
-            ):
-                raise ValueError(f"Expected looping hold: {part}")
             folder = ROOT / "frames" / part
-            frames.extend(folder / f"{i:04}.png" for i in range(1, count + 1))
+            frames.extend(folder / f"{i:04}.png" for i in range(1, lengths[part] + 1))
         digest = hashlib.sha256(json.dumps([name, len(frames), FPS, ENCODE]).encode())
         for frame in frames:
             png = frame.read_bytes()
@@ -216,7 +206,10 @@ def valid(path, count, digest):
 
 
 def export():
-    jobs = plan()
+    _encode_reels(plan())
+
+
+def _encode_reels(jobs):
     MEDIA.mkdir(parents=True, exist_ok=True)
     for name, frames, digest in jobs:
         count = len(frames)

@@ -76,7 +76,7 @@ python3 "$m/dsh_pack.py"
 
 - **离线评审**：`webm.py` 编码 65 段透明 VP9 WebM，回解检查帧数、透明度和底边，见 `webm-check.json`。可用 `--takes Idle Working` 选段。备齐后由 `viewer.py` 生成 `index.html` 和连续的 `review-*.webm`，回看还需保留 `webm/`。详见[评审操作](../docs/viewer.md)。
 - **DSH 窗口内图集**：`daimao.dsh_sheet` 从 18 段 PNG 逐帧生成 `dsh-ui/animation.webp`，920 格，单格 128×156。见[图集规格](../docs/dsh-ui.md)和[切点与显示尺寸](../docs/motion.md)。
-- **dsh-pet**：`dsh_pack.py` 从 PNG 生成 `dsh-pet/daimao-config.json` 和 `dsh-pet/daimao-animation/` 下的透明 WebM（1024×576）。侧身系列合成 `Side`，两圈 `Working` 接一圈 `Groove` 合成工作视频。详见[宿主与素材格式](../docs/research/asset-reuse.md)。
+- **dsh-pet**：`dsh_pack.py` 仅导出当前版本。先按[版本清单](../docs/versions.md)核对帧率、顺序、片段、帧数、类型和文件名，再从 PNG 生成 `dsh-pet/daimao-config.json` 和 `dsh-pet/daimao-animation/` 下的透明 WebM（1024×576）。侧身系列合成 `Side`，两圈 `Working` 接一圈 `Groove` 合成 96 帧工作视频。详见[宿主与素材格式](../docs/research/asset-reuse.md)。
 
 ### 已完成的验证
 
