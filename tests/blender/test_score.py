@@ -24,12 +24,12 @@ class ScoreTest(unittest.TestCase):
 
     def test_continuous_30hz_export_matches_the_review_order(self):
         data = self.score.manifest()
-        album = Path(__file__).resolve().parents[2] / "daimao/albums/v0.5.json"
+        album = Path(__file__).resolve().parents[2] / "daimao/albums/v0.6.json"
         self.assertEqual(data, json.loads(album.read_text()))
         self.assertEqual(data["fps"], 30)
         self.assertEqual(set(data["sequence"]), self.clips.keys())
         self.assertEqual([c["name"] for c in data["clips"]], list(dict.fromkeys(data["sequence"])))
-        self.assertEqual(data["version"], "0.5")
+        self.assertEqual(data["version"], "0.6")
         self.assertGreaterEqual(sum(c["frames"] for c in data["clips"]), 6500)
         self.assertGreaterEqual(len(data["clips"]), 65)
         self.assertNotIn("Twirl", data["sequence"])

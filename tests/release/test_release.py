@@ -21,16 +21,17 @@ class ReleaseTest(unittest.TestCase):
         self.new = json.loads((ALBUMS / "v0.5.json").read_bytes())
 
     def test_release_paths(self):
-        self.assertEqual(daimao.__version__, "0.5.0")
+        self.assertEqual(daimao.__version__, "0.6.0")
         from daimao.release import CURRENT_MANIFEST, LOCAL_ROOT, SERIES
 
-        self.assertEqual(SERIES, "v0.5")
-        self.assertEqual(CURRENT_MANIFEST, ALBUMS / "v0.5.json")
-        self.assertEqual(LOCAL_ROOT, assets.REPO / "blender/local/v0.5")
+        self.assertEqual(SERIES, "v0.6")
+        self.assertEqual(CURRENT_MANIFEST, ALBUMS / "v0.6.json")
+        self.assertEqual(LOCAL_ROOT, assets.REPO / "blender/local/v0.6")
 
-    def test_both_contracts_without_blender(self):
+    def test_all_contracts_without_blender(self):
+        current = json.loads((ALBUMS / "v0.6.json").read_bytes())
         with patch.object(assets, "REPO", self.root):
-            for version, data in (("0.4", self.old), ("0.5", self.new)):
+            for version, data in (("0.4", self.old), ("0.5", self.new), ("0.6", current)):
                 self.path.write_text(json.dumps(data))
                 album = assets.Album(self.root)
                 self.assertEqual(album.version, version)
@@ -85,6 +86,7 @@ class ReleaseTest(unittest.TestCase):
             dict(self.old, clips=[dict(first, frames=first["frames"] - 1),
                                   dict(second, frames=second["frames"] + 1), *rest]),
             dict(self.new, version="0.4"),
+            dict(self.new, version="0.6"),
             {k: v for k, v in self.new.items() if k != "version"},
             dict(self.new, sequence=[]),
         ):
@@ -96,8 +98,8 @@ class ReleaseTest(unittest.TestCase):
             assets.Album(self.root)
 
     def test_search_order(self):
-        local = self.root / "blender/local/v0.5"
-        installed = self.root / "daimao/v0.5"
+        local = self.root / "blender/local/v0.6"
+        installed = self.root / "daimao/v0.6"
         with (patch.dict(os.environ, XDG_DATA_HOME=str(self.root), DAIMAO_ASSETS=""),
               patch.object(assets, "REPO", self.root),
               patch.object(assets, "LOCAL_ROOT", local, create=True)):
@@ -105,6 +107,11 @@ class ReleaseTest(unittest.TestCase):
             self.assertEqual(assets.default_root(), local.with_name("v0.4"))
             installed.with_name("v0.4").mkdir(parents=True)
             self.assertEqual(assets.default_root(), installed.with_name("v0.4"))
+            local.with_name("v0.5").mkdir()
+            (local.with_name("v0.5") / "manifest.json").touch()
+            self.assertEqual(assets.default_root(), local.with_name("v0.5"))
+            installed.with_name("v0.5").mkdir()
+            self.assertEqual(assets.default_root(), installed.with_name("v0.5"))
             (local / "manifest.json").write_text(json.dumps(self.new))
             self.assertEqual(assets.default_root(), local)
             installed.mkdir()

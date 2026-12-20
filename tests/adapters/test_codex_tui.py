@@ -149,7 +149,7 @@ class CodexTuiTest(unittest.TestCase):
             self.assertTrue(pet.install(home, ASSETS))
             with self.picker(home) as step:
                 last, preview = step(b"\x1b[F")  # End
-                self.assertIn("› 我呆呆的猫 V0.5", last)
+                self.assertIn("› 我呆呆的猫 V0.6", last)
                 self.assert_preview(preview)
                 selected, graphic = step(b"\r")
                 self.assertIn("Ask Codex", selected)
@@ -163,5 +163,5 @@ class CodexTuiTest(unittest.TestCase):
             with self.picker(home) as step:
                 last, _ = step(b"\x1b[F")
                 self.assertIn("› Stacky", last)
-                self.assertNotIn("我呆呆的猫 V0.5", last)
+                self.assertNotIn("我呆呆的猫 V0.6", last)
                 self.assertNotIn("呆猫", last)

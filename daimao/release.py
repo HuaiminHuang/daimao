@@ -10,7 +10,8 @@ SERIES = f"v{VERSION}"
 REPO = Path(__file__).resolve().parents[1]
 CURRENT_MANIFEST = Path(__file__).resolve().parent / "albums" / f"{SERIES}.json"
 LOCAL_ROOT = REPO / "blender/local" / SERIES
-_CONTRACTS = {"0.4": CURRENT_MANIFEST.with_name("v0.4.json"), VERSION: CURRENT_MANIFEST}
+ALBUM_VERSIONS = (VERSION, "0.5", "0.4")
+_CONTRACTS = {v: CURRENT_MANIFEST.with_name(f"v{v}.json") for v in ALBUM_VERSIONS}
 
 
 def _unique(pairs):
@@ -31,8 +32,9 @@ def parse_album(text: str, *, for_export: bool = False) -> tuple[str, dict[str, 
     if not isinstance(version, str) or version not in _CONTRACTS:
         raise ValueError("unknown album version")
     reference = json.loads(_CONTRACTS[version].read_text(encoding="utf-8"), object_pairs_hook=_unique)
+    if type(data.get("fps")) is not int or data["fps"] != reference["fps"]:
+        raise ValueError(f"expected {reference['fps']} fps")
     if (reference.get("version", "0.4") != version
-            or type(data.get("fps")) is not int or data["fps"] != reference["fps"]
             or data.get("sequence", None if for_export else reference["sequence"]) != reference["sequence"]):
         raise ValueError("wrong album metadata")
     expected = {row["name"]: row for row in reference["clips"]}

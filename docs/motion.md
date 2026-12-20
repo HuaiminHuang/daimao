@@ -1,6 +1,6 @@
 # 呆猫动作设计 · 踏步、摆爪与停拍
 
-**V0.5** 沿用 V0.2 确认造型，65 段共 7286 帧，60 Hz 烘焙、30 fps 播放。`Showcase` 按[清单](../daimao/albums/v0.5.json)重复部分动作，共 73 段、7490 帧（约 4 分 10 秒）。[新增动作的编排](animation.md) · [母版编辑、重建与导出](../blender/README.md) · [离线逐帧与串播评审](viewer.md)。
+**V0.6** 沿用 V0.2 确认造型，65 段共 7348 帧，60 Hz 烘焙、30 fps 播放。`Showcase` 按[清单](../daimao/albums/v0.6.json)重复部分动作，共 73 段、7542 帧（约 4 分 11 秒）。[新增动作的编排](animation.md) · [母版编辑、重建与导出](../blender/README.md) · [离线逐帧与串播评审](viewer.md)。
 
 | 用途 | 母版动作 |
 |---|---|
@@ -12,7 +12,7 @@
 | 新增道具与场景 | `Toss`、`Fumble`、`Row`、`Duckling`、`Harvest`、`Bloom`、`FanStrike`、`Parasol` |
 | 新增近景 | `Nibble`、`Potion`、`Horn`、`DozePeek` |
 
-**狗尾巴草有三段**。`Foxtail` 摇草 300 帧（10 秒），`FoxtailIdle` 举草 144 帧（4.8 秒）。在 `Portrait` 相机视图看正交转透视、降到脚下仰拍、对焦脸部和回正。草穗伸向镜头后靠透视放大。对照单段和 `Showcase`，检查草尖不扫脸、台沿不跳、脚线稳定，下一段恢复正交与常规照明。另有 `Nibble` 咬草 240 帧（8 秒）：两次轻咬，第三次闭眼向后拉，松开后看穗尖，再打喷嚏。咬合要检查穗尖贴嘴和球爪握点。见[相机与接触检查](../blender/README.md#v05-重建与检查)。
+**狗尾巴草有三段**。`Foxtail` 摇草 300 帧（10 秒），`FoxtailIdle` 举草 144 帧（4.8 秒）。在 `Portrait` 相机视图看正交转透视、降到脚下仰拍、对焦脸部和回正。草穗伸向镜头后靠透视放大。对照单段和 `Showcase`，检查草尖不扫脸、台沿不跳、脚线稳定，下一段恢复正交与常规照明。另有 `Nibble` 咬草 240 帧（8 秒）：两次轻咬，第三次闭眼向后拉，松开后看穗尖，再打喷嚏。咬合要检查穗尖贴嘴和球爪握点。见[相机与接触检查](../blender/README.md#v06-重建与检查)。
 
 双耳分别控制耳身与耳尖。看 `SideLook` 时检查左右耳随转头先后摆动，看 `Error` 时检查耳尖下折与回弹，耳根应贴住头套。下文保留[第三稿分镜](reactions.md)和宿主切换目标，MV 时码只用于定位参考姿态。整理纸张、吃仙贝和擦嘴仍是提案。
 
@@ -72,8 +72,8 @@ GTK 在随机模式下累计空闲 22–42 秒，当前连续待机至少 5 秒�
 
 ## 4. 借鉴 dsh-pet 的边界
 
-- [DSH 窗口内图集](dsh-ui.md)：18 段，V0.5 共 920 格，V0.4 共 832 格，保留 30 fps 的起步、两种收势和短版摇草。安装时生成逐帧切换表。
-- [Codex 终端九行图集](../blender/motion/codex_sheet.py)：`running` 取 `Working` 第 6、10、17、22、26、1 帧，末格落稳；左右跑取 `SideRun`，右跑镜像。`review` 取 `Thinking`，`waiting` 取 `Waiting`，`failed` 在 `Error` 低头与抬眼之间往返。停留时长与换行由宿主决定。
+- [DSH 窗口内图集](dsh-ui.md)：18 段，V0.6 和 V0.5 共 920 格，V0.4 共 832 格，保留 30 fps 的起步、两种收势和短版摇草。安装时生成逐帧切换表。
+- [Codex 终端九行图集](../blender/motion/codex_sheet.py)：`running` 取 `Working` 第 6、10、17、22、26、1 帧，末格落稳；左右跑取 `SideRun` 第 3、6、8、11、13、16、18、1 帧，右跑镜像。`review` 取 `Thinking`，`waiting` 取 `Waiting`，`failed` 在 `Error` 低头与抬眼之间往返。停留时长与换行由宿主决定。
 - [桌面版 Mini](codex-desktop.md)：V3 图集有 17 行。任务和待机各用四格，另有 16 个视线方向和八方向跑步。终端与 Mini 图集都保留相机画幅，缩小前仅柔化轮廓。
 - [dsh-pet](../blender/motion/dsh_pack.py)：`workStatus` 六槽依次为 `Thinking`、`Working`、`Thinking`（查看工具返回）、`Waiting`、`Done`、`Error`。工作视频内串接两圈 `Working` 和一圈 `Groove`，宿主没有独立起拍、收拍槽。实时打断需另测。
 

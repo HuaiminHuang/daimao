@@ -1,8 +1,8 @@
-# 呆猫 V0.5 离线评审
+# 呆猫 V0.6 离线评审
 
-用整套串播看 65 个动作片段如何衔接，或从目录进入单段，按中文标记检查道具接触和动作节奏。公开仓库提供[动作清单](../daimao/albums/v0.5.json)和[评审页生成器](../blender/motion/viewer.py)，角色素材需在本地准备。
+用整套串播看 65 个动作片段如何衔接，或从目录进入单段，按中文标记检查道具接触和动作节奏。公开仓库提供[动作清单](../daimao/albums/v0.6.json)和[评审页生成器](../blender/motion/viewer.py)，角色素材需在本地准备。
 
-生成评审页后，用支持透明 VP9 WebM 的 Chrome 或 Edge 直接打开 `blender/local/v0.5/index.html`，先确认页头是 V0.5。播放无需服务端、网络或 FFmpeg。
+生成评审页后，用支持透明 VP9 WebM 的 Chrome 或 Edge 直接打开 `blender/local/v0.6/index.html`，先确认页头是 V0.6。播放无需服务端、网络或 FFmpeg。
 
 在获授权的环境中移动评审页时，保留以下相对位置。清单已嵌入页面，播放时无需另带 PNG 或 Blender 工程。
 
@@ -12,7 +12,7 @@
 | `webm/` | 清单 `clips` 中每个动作对应一个 768×768 的透明视频 |
 | 页面引用的 `review-*.webm` | `sequence` 各段共用一条连续轨道，段间只更新界面，不切换视频源 |
 
-- **整套串播**：目录有 65 段、7286 帧。按 `sequence` 以 30 fps 串播，含重复段共 73 段、7490 帧，约 4 分 9.67 秒。目录高亮、段号、进度条和帧号跟随当前段。串播顺序用于看稿，桌宠实际按[任务和点播规则](reactions.md)换动作。
+- **整套串播**：目录有 65 段、7348 帧。按 `sequence` 以 30 fps 串播，含重复段共 73 段、7542 帧，约 4 分 11.4 秒。目录高亮、段号、进度条和帧号跟随当前段。串播顺序用于看稿，桌宠实际按[任务和点播规则](reactions.md)换动作。
 - **检查接缝**：可选 0.25×、0.5×、1×，切换动作时保留速度。空格或点击画面暂停。Home / End 定位当前段首尾，← / → 可跨段逐帧。拖进度条会暂停并定位到当前段内的指定帧。
 - **单个动作**：点目录或按 ↑ / ↓ 进入单段。进入、退出和单次动作默认播完停在末帧，循环和保持动作默认复读。按 L 或点「循环」切换当前动作或整套循环。切换动作会重新采用其默认值。
 - **看边缘**：切换深浅底色和 180、320、大尺寸。大尺寸随可用空间缩放。
@@ -21,7 +21,7 @@
 
 在「动作目录」搜中文动作名、英文名（忽略大小写）或分解姿势，例如「扑空」。点匹配的动作，再点画面下方带帧号的中文按钮，暂停到该姿势。搜索只筛选目录；先移出搜索框再用快捷键，↑ / ↓ 仍按完整目录切换。
 
-V0.5 的 22 段新动作和两段改编的狗尾巴草有[分解标记](../blender/motion/score.py)。页面显示**段内帧号，从 1 开始**，比源码 `MARKS` 的编号多 1。这里的关键帧是看表演的定位点，与视频编码的关键帧分开。旧版清单不会套用新版标记。
+V0.6 中的 22 段表演和两段改编的狗尾巴草有[分解标记](../blender/motion/score.py)。页面显示**段内帧号，从 1 开始**，比源码 `MARKS` 的编号多 1。这里的关键帧是看表演的定位点，与视频编码的关键帧分开。旧版清单不会套用新版标记。
 
 | 搜索或对照 | 在页面点这些帧 | 复核重点 |
 |---|---|---|
@@ -32,7 +32,7 @@ V0.5 的 22 段新动作和两段改编的狗尾巴草有[分解标记](../blend
 
 ## 重新生成
 
-以下命令均在仓库根目录运行。默认素材根目录为 `blender/local/v0.5`，可设置 `DAIMAO_ASSETS` 指向另一份已授权的导出目录。先备齐该版 `manifest.json` 和 `frames/<动作名>/0001.png` 起的 768×768 RGBA 帧。编码需要 Pillow、支持 `libvpx-vp9` 的 FFmpeg；串播还需 `concat`、`setts` 和 ffprobe。
+以下命令均在仓库根目录运行。默认素材根目录为 `blender/local/v0.6`，可设置 `DAIMAO_ASSETS` 指向另一份已授权的导出目录。先备齐该版 `manifest.json` 和 `frames/<动作名>/0001.png` 起的 768×768 RGBA 帧。编码需要 Pillow、支持 `libvpx-vp9` 的 FFmpeg；串播还需 `concat`、`setts` 和 ffprobe。
 
 ```sh
 python3 blender/motion/webm.py
@@ -61,7 +61,7 @@ python3 blender/motion/codex_sheet.py --mini
 
 [Codex 图集导出器](../blender/motion/codex_sheet.py)按表采样，终端 V1 写到 `codex/daimao/`，桌面 Mini V3 写到 `codex/daimao-mini/`，各含 `pet.json` 和 `spritesheet.webp`。Mini 另需 `mini-poses/` 下的视线和跑步帧。详见[版本与本地图集](versions.md)。
 
-[dsh-pet 打包器](../blender/motion/dsh_pack.py)生成 `dsh-pet/daimao-config.json` 和 `dsh-pet/daimao-animation/` 下的 1024×576 透明 WebM。按 V0.5 打包表，共 52 段、7212 帧；原帧等比缩到 576×576，左右各补 224 像素透明边。这套视频供第三方 dsh-pet 使用。[DeepSeek Harness 窗口内](dsh-ui.md)使用另一张 WebP 图集。若旧包中有已停用的视频，请先将旧 `dsh-pet/` 移到别处备份，打包器会拒绝清单外文件。
+[dsh-pet 打包器](../blender/motion/dsh_pack.py)生成 `dsh-pet/daimao-config.json` 和 `dsh-pet/daimao-animation/` 下的 1024×576 透明 WebM。按 V0.6 打包表，共 52 段、7264 帧；原帧等比缩到 576×576，左右各补 224 像素透明边。这套视频供第三方 dsh-pet 使用。[DeepSeek Harness 窗口内](dsh-ui.md)使用另一张 WebP 图集。若旧包中有已停用的视频，请先将旧 `dsh-pet/` 移到别处备份，打包器会拒绝清单外文件。
 
 宿主默认待机权重 80，「日常」20，后者包括举起狗尾巴草、舔爪洗脸、合爪侧听、光点去哪了和掩嘴偷笑等。「户外」「玩耍」「战斗」「小剧场」默认权重均为零。咬狗尾巴草和趴着探头归「玩耍」，摇狗尾巴草归「小剧场」。`Side.webm` 依次拼入 `SideIn → SideRun → SideRun → SideLook → SideOut`。
 
@@ -82,12 +82,12 @@ node blender/motion/check_viewer.cjs --from-first-frame
 - 默认点击「整套串播」后直接观察自动播放，包含浏览器刚切换视频源时的表现。
 - `--from-first-frame` 先确认已请求原速播放，随即暂停在零秒。收到首帧回调且浏览器已有后续可播画面后，才点「播放」。适合复查从首帧起的连续性。首帧也必须收到真实回调，第一段帧间隔仍计入上限。合成短片选测采用这种方式。
 
-**V0.5 验收目标**：关闭循环，整套只加载一次，7490 次画面回调，全局帧号 0–7489 连续，72 个段间切点，时长误差不超过 1 毫秒，无掉帧、无中途等待或跳转，最大帧间隔小于 67 毫秒。系统负载会影响间隔。另手动看 `Bow → Idle` 的循环接缝，脚本不测末尾重新定位。
+**V0.6 验收目标**：关闭循环，整套只加载一次，7542 次画面回调，全局帧号 0–7541 连续，72 个段间切点，时长误差不超过 1 毫秒，无掉帧、无中途等待或跳转，最大帧间隔小于 67 毫秒。系统负载会影响间隔。另手动看 `Bow → Idle` 的循环接缝，脚本不测末尾重新定位。
 
 在 Linux 上将 `DAIMAO_PET_HOST` 指向备有 `node_modules/dsh-pet`（0.4.14）和 `electron/electron` 的目录。用以下命令另做[宿主检查](../blender/motion/host_smoke.py)：
 
 ```sh
-python3 -B blender/motion/host_smoke.py "${DAIMAO_ASSETS:-blender/local/v0.5}/dsh-pet" --cadence
+python3 -B blender/motion/host_smoke.py "${DAIMAO_ASSETS:-blender/local/v0.6}/dsh-pet" --cadence
 ```
 
 脚本在临时目录中启动宿主，检查抽到的状态视频的 30 fps 时间戳、透明度和恢复。`sourceFrames` 为源视频帧数；`all.fps` 和 `stable.fps` 为显示回调间隔估算值，后者只计首个可见回调 250 毫秒后完全显现的样本。工作和等待各观察至少两个完整周期的时长。

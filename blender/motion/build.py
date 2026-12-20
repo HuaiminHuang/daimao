@@ -12,13 +12,23 @@ from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
 from mathutils import Euler
 
 source = Path(__file__).resolve().parent
-out = Path(os.getenv("DAIMAO_ASSETS") or source.parent / "local/v0.5/candidate").resolve()
+out = Path(os.getenv("DAIMAO_ASSETS") or source.parent / "local/v0.6/candidate").resolve()
 sys.path.insert(0, str(source))
 import ears
 import portrait
 import props
 from binding import install, pose, rig, s
-from score import CLIPS, FPS, MARKS, ORDER, SUBSTEPS, manifest
+from score import FPS, SUBSTEPS, manifest
+
+study = sys.argv[-2:] in (["--", "--study"], ["--", "--study-alt"])
+if study:
+    if not os.getenv("DAIMAO_ASSETS") or os.getenv("PROBE"):
+        raise ValueError("Use --study with a separate DAIMAO_ASSETS folder and no PROBE")
+    from motion_study import ALTERNATES, CLIPS, MARKS, ORDER
+    if sys.argv[-1] == "--study-alt":
+        CLIPS = ALTERNATES
+else:
+    from score import CLIPS, MARKS, ORDER
 
 assert bpy.app.background and Path(bpy.data.filepath).name == "Daimao-v0.2.blend"
 assert rig.animation_data.action is None and not rig.animation_data.nla_tracks
@@ -203,7 +213,8 @@ else:
     }
     set_stage(create("Showcase", "reel", reel))
     path = str(out / "Candidate.blend")
-    (out / "manifest.json").write_text(json.dumps(manifest(), indent=2) + "\n")
+    spec = manifest(CLIPS, ORDER, "study") if study else manifest()
+    (out / "manifest.json").write_text(json.dumps(spec, indent=2) + "\n")
     print(
         "Clips:", len(CLIPS), "unique frames:", sum(v[0] for v in CLIPS.values()), "showcase:", s.frame_end
     )

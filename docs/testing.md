@@ -1,5 +1,11 @@
 # 在 Linux 上测试呆猫
 
+## V0.6 验收范围
+
+- [新版编排](../tests/blender/test_motion_study.py)在正式清单和试演中逐半帧核对七段表演。检查开架、短拳换手、侧跑两次腾空、提前回正，以及抛球、扑空和反弹后的握点。`--study-alt` 保留同一表演的另一套机位。[构建和检查命令](animation.md#单独试看手腕和步态)
+- [升级与回退](versions.md#怎样确认回退完整)使用临时用户目录和合成素材。公开检查覆盖 V0.4、V0.5、V0.6 清单、Codex 两种图集和 DSH 两种布局。GTK 点播按 V0.6 的 43 项、6698 帧核对。
+- README 的动态图和 MP4 展示二维动作节拍。下方 V0.5、V0.4 的正式素材、帧率和客户端记录只对应当时的版本。
+
 ## V0.5 验收记录
 
 按用途选择测试。只有仓库源码时，从[公开测试](#只有公开源码)开始。备有获授权的本地素材时，再按下表找相应检查。部分场景共用同一组测试，不能跨行累加。下文的帧率来自本次 Linux 测量，机器负载和宿主版本都会影响结果。
@@ -66,9 +72,9 @@ DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
   python3 -B -m unittest tests/desktop/test_panel.py tests/desktop/test_codex_panel.py tests/desktop/test_bounce_gtk.py -v
 ```
 
-第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.5`。第三项检查任务面板、搜索和常驻。Codex 多会话用合成事件和临时 SQLite 索引验证，点击测试在 GTK 调用系统打开链接的边界核对目标，避免唤起个人客户端。各组可用 `GDK_SCALE=1` 和 `GDK_SCALE=2` 分别验证；大倍率下给 `xvfb-run` 加 `-s '-screen 0 2560x1800x24 -nolisten tcp'`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.5` 检查全部 PNG。
+第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.6`。第三项检查任务面板、搜索和常驻。Codex 多会话用合成事件和临时 SQLite 索引验证，点击测试在 GTK 调用系统打开链接的边界核对目标，避免唤起个人客户端。各组可用 `GDK_SCALE=1` 和 `GDK_SCALE=2` 分别验证；大倍率下给 `xvfb-run` 加 `-s '-screen 0 2560x1800x24 -nolisten tcp'`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.6` 检查全部 PNG。
 
-正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.5`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/desktop/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。另用 `DAIMAO_GTK_PLAYLIST` 指向完整的 V0.5 或 V0.4 目录，检查[逐项点播与唤醒](gtk-checks.md#逐项点播与唤醒)。
+正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.6`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/desktop/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。另用 `DAIMAO_GTK_PLAYLIST` 指向完整的 V0.6、V0.5 或 V0.4 目录，检查[逐项点播与唤醒](gtk-checks.md#逐项点播与唤醒)。
 
 ## 选测：真实宿主与图集
 
@@ -84,16 +90,16 @@ DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 | 测试文件 | 启用条件与范围 |
 |---|---|
 | `test_codex_host.py` | `DAIMAO_CODEX_BIN` 指向原生可执行文件。用 `bwrap` 检查 [Hooks](codex.md) 登记、模拟投递和卸载，无需图集。 |
-| `test_codex_tui.py` | `DAIMAO_CODEX_TUI=1`，另需 `pexpect`、`bwrap`、脚本指定的 CLI 和 `blender/local/v0.5/codex/daimao/`。与 V3 共存测试还需 `daimao-mini/`。见[终端 `/pets`](pet.md)。 |
+| `test_codex_tui.py` | `DAIMAO_CODEX_TUI=1`，另需 `pexpect`、`bwrap`、脚本指定的 CLI 和 `blender/local/v0.6/codex/daimao/`。与 V3 共存测试还需 `daimao-mini/`。见[终端 `/pets`](pet.md)。 |
 | `test_codex_turn.py` | `DAIMAO_CODEX_TUI=1`，可用 `DAIMAO_CODEX_BIN` 指向 Linux 原生 Codex。需要 `bwrap` 及系统 Python 的 `pexpect` 和 Pillow。[模拟回复时的实际换姿](pet.md#检查任务中的换姿)可用合成图集复现，正式图集另测。 |
-| `test_codex_desktop.py` | `DAIMAO_CODEX_DESKTOP_OUTPUT` 指向私有临时目录。需脚本指定的桌面客户端和 `blender/local/v0.5/codex/daimao-mini/`，只检查[未登录启动与截图](codex-desktop.md)。 |
+| `test_codex_desktop.py` | `DAIMAO_CODEX_DESKTOP_OUTPUT` 指向私有临时目录。需脚本指定的桌面客户端和 `blender/local/v0.6/codex/daimao-mini/`，只检查[未登录启动与截图](codex-desktop.md)。 |
 | `test_dsh.py`、`dsh.test.mjs` | 前者用 `DSH_APP_BOOT` 指向构建后的 app-boot JS，后者用 `DSH_SOURCE` 指向已构建的 DSH 源码根目录。 |
 | `dsh-web.test.mjs` | 设置 `DSH_SOURCE` 或 `DSH_CLI_MODULES`（包含 `@deepseek-ai/dsh` 的 `node_modules`），用 `bwrap` 检查[原生 Web 观察器](dsh.md#离线-web-集成验收)。 |
 | `dsh-ui.test.mjs` | `DAIMAO_UI_MODULES` 指向含 React 18、React DOM 和 Playwright 的 `node_modules`。按 [UI 验证](dsh-ui.md#离线验证)在 Xvfb 运行；可用 `DAIMAO_ASSETS` 指向含 `dsh-ui/animation.webp` 的目录。 |
 | `dsh-client.test.mjs` | Web 入口变量任选其一，另设 `DAIMAO_UI_MODULES`（需 Playwright）和 `DAIMAO_UI_CHROMIUM`（浏览器路径）。用本地模拟服务验证工具问答和[出错、中断后的下一轮](dsh.md#出错和中断后再发起一轮)。再设 `DAIMAO_DSH_GTK_ALBUM` 可[核对同一轮在 Web 和独立桌宠上的动作](dsh.md#同一轮同时看-web-和独立桌宠)。 |
 | `test_dsh_desktop_host.py` | `DAIMAO_DSH_DESKTOP_ROOT` 指向[已构建的 Linux 源码树](dsh-desktop.md)。观察器测试需 `bwrap`，另设 `DAIMAO_DSH_DESKTOP_GUI=1` 才运行 Electron。 |
 
-真实 DSH Web 客户端和 Electron 测试会重建子进程环境，请将完整素材放在 `blender/local/v0.5`，包括 `dsh-ui/animation.webp`。Web 与独立桌宠一起测时，两者都采用 `DAIMAO_DSH_GTK_ALBUM` 指定的目录。详见 [DSH GUI 测试范围](dsh.md#真实宿主-gui-冒烟范围)。
+真实 DSH Web 客户端和 Electron 测试会重建子进程环境，请将完整素材放在 `blender/local/v0.6`，包括 `dsh-ui/animation.webp`。Web 与独立桌宠一起测时，两者都采用 `DAIMAO_DSH_GTK_ALBUM` 指定的目录。详见 [DSH GUI 测试范围](dsh.md#真实宿主-gui-冒烟范围)。
 
 ## 选测：制作与评审工具
 

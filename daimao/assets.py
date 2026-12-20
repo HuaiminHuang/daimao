@@ -6,7 +6,8 @@ from contextlib import suppress
 from pathlib import Path
 
 from .contracts.animation import Frame
-from .release import LOCAL_ROOT, REPO, SERIES, parse_album
+from .release import ALBUM_VERSIONS, LOCAL_ROOT, parse_album
+from .release import REPO as REPO
 from .xdg import data_home
 
 # Logical canvas widths. At 2x, the largest renders at the native 768 px.
@@ -17,13 +18,14 @@ def default_root():
     if value := os.environ.get("DAIMAO_ASSETS"):
         return Path(value).expanduser()
     base = data_home() / "daimao"
-    installed = base / SERIES
-    if installed.is_dir():
-        return installed
-    if (LOCAL_ROOT / "manifest.json").is_file():
-        return LOCAL_ROOT
-    previous = base / "v0.4"
-    return previous if previous.is_dir() else REPO / "blender/local/v0.4"
+    for version in ALBUM_VERSIONS:
+        installed = base / f"v{version}"
+        if installed.is_dir():
+            return installed
+        local = LOCAL_ROOT.with_name(f"v{version}")
+        if (local / "manifest.json").is_file():
+            return local
+    return LOCAL_ROOT.with_name(f"v{ALBUM_VERSIONS[-1]}")
 
 
 class Album:
@@ -33,7 +35,8 @@ class Album:
         try:
             self.version, self.lengths = parse_album(manifest.read_text(encoding="utf-8"))
         except ValueError as exc:
-            raise ValueError(f"{manifest}：需要呆猫 V0.4 或 {SERIES.upper()} 的完整 30 fps 动作清单") from exc
+            versions = "、".join(f"V{v}" for v in ALBUM_VERSIONS)
+            raise ValueError(f"{manifest}：需要呆猫 {versions} 的完整 30 fps 动作清单") from exc
 
     def path(self, frame: Frame):
         return self.root / "frames" / frame.clip / f"{frame.number:04}.png"

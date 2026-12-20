@@ -60,6 +60,8 @@ for item in spec["clips"]:
     paw_path = []
     pivot_error = 0
     contacts = []
+    wide_stance = spec.get("version") in ("study", "0.6") and name == "Boxer"
+    stance_widths = []
     last_planted = [None, None]
     for tick in range(2 * item["frames"] + 1):
         f = 1 + tick / 2
@@ -80,6 +82,16 @@ for item in spec["clips"]:
         expected = np.array(root_pose) @ home
         actual = np.array([o.matrix_world for o in feet])
         planted = np.max(np.abs(actual - expected), axis=(1, 2)) < 1e-5
+        if wide_stance:
+            # The fighter can plant on new marks. Require ground contact
+            # there, then use the same no-slip check as at the home marks.
+            planted = np.abs(height) < .001
+            assert planted.any(), (name, f, "unsupported step", height)
+            if 22 <= f <= 156:
+                assert planted.all(), (name, f, "raised foot during punches", height)
+                width = (view @ world("Foot.L")).x - (view @ world("Foot.R")).x
+                assert .65 < width < .82, (name, f, "stance width", width)
+                stance_widths.append(width)
         for j in range(2):
             if planted[j] and last_planted[j] is not None:
                 assert np.max(np.abs(last_planted[j] - actual[j])) < 1e-5, (name, f, "foot slip", j)
@@ -123,6 +135,8 @@ for item in spec["clips"]:
         "max_joint_delta": round(float(delta.max()), 5),
         "peak_frame": int(np.argmax(delta.max(axis=1))) + 1,
     }
+    if wide_stance:
+        results[name]["stance_width"] = round(min(stance_widths), 4)
     if name in ("Working", "Groove", "Walk"):
         results[name]["both_planted"] = contacts
     if name in ("Working", "Groove"):
@@ -132,7 +146,9 @@ for item in spec["clips"]:
         assert span[:, 0].min() > 0.66 and span[:, 1].min() > 1.08, span
     assert speed.max() < 0.24 and accel.max() < 0.085, (name, "abrupt paw movement", results[name])
     assert delta.max() > 0.001 and minZ > -0.002, (name, minZ)
-    if name in ("ReachHop", "Shuffle", "Encore"):
+    if spec.get("version") in ("study", "0.6") and name == "SideRun":
+        assert 6 <= stuck <= 12 and .055 < maxZ < .18, (name, stuck, maxZ)
+    elif name in ("ReachHop", "Shuffle", "Encore"):
         assert 1 <= stuck <= 42 and .05 < maxZ < .18, (name, stuck, maxZ)
     elif not name.startswith("Drag") and name not in ("Done", "SideIn", "SideOut", "Clear"):
         assert not stuck, (name, stuck)

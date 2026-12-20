@@ -449,7 +449,7 @@ class PlaylistTest(unittest.TestCase):
         panel.mode.set_active_id("idle")
         scale = pet.window.get_scale_factor()
         self.assertEqual(scale, int(os.getenv("GDK_SCALE", "1")))
-        count, total = {"0.4": (21, 2046), "0.5": (43, 6646)}[library.version]
+        count, total = {"0.4": (21, 2046), "0.5": (43, 6646), "0.6": (43, 6698)}[library.version]
         names = [row.name for row in panel.rows]
         self.assertEqual(len(names), count)
         self.assertEqual(len(set(names)), count)

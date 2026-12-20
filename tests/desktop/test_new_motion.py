@@ -34,7 +34,7 @@ class ExpandedLibraryTest(unittest.TestCase):
 
     def test_new_performances_can_be_pinned_played_and_interrupted(self):
         for name in NEW:
-            p = player("0.5")
+            p = player("0.6")
             self.assertIn(name, p.shows)
             p.set_routine("loop", name)
             n = p.shows[name]
@@ -50,7 +50,7 @@ class ExpandedLibraryTest(unittest.TestCase):
             self.assertEqual(p.advance(thinking, (2*n+55)/30), Frame("ThinkingIn", 1))
 
     def test_random_covers_each_finite_show_once_per_round(self):
-        for version, count in (("0.4", 20), ("0.5", 42)):
+        for version, count in (("0.4", 20), ("0.5", 42), ("0.6", 42)):
             with self.subTest(version=version):
                 p = player(version)
                 seen = []

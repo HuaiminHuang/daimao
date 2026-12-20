@@ -42,7 +42,7 @@ class DesktopPetTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             script = MOTION / "codex_sheet.py"
-            shutil.copyfile(script.resolve().parents[2] / "daimao/albums/v0.5.json", root / "manifest.json")
+            shutil.copyfile(script.resolve().parents[2] / "daimao/albums/v0.6.json", root / "manifest.json")
             marker = root / "codex/daimao/pet.json"
             marker.parent.mkdir(parents=True)
             marker.write_bytes(b"do not change")
@@ -71,7 +71,7 @@ class DesktopPetTest(unittest.TestCase):
             d = root / "codex/daimao-mini"
             self.assertEqual(json.loads((d / "pet.json").read_text()), {
                 "id": "daimao-mini", "spriteVersionNumber": 3,
-                "displayName": "我呆呆的猫 V0.5", "spritesheetPath": "spritesheet.webp",
+                "displayName": "我呆呆的猫 V0.6", "spritesheetPath": "spritesheet.webp",
             })
             with Image.open(d / "spritesheet.webp") as atlas:
                 self.assertEqual((atlas.size, atlas.mode), ((1536, 3536), "RGBA"))

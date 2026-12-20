@@ -1,17 +1,17 @@
 # 用 Codex Hooks 驱动呆猫
 
-用 Codex 事件驱动独立的 GTK 桌宠（Linux、Python 3.10+）。只想在 [终端 `/pets`](pet.md) 或 [桌面版 Mini](codex-desktop.md) 显示「我呆呆的猫 V0.5」时，分别安装 `pet`（V1）或 `mini`（V3），无需信任 Hook。两种内置伙伴都用 192×208 的格子，动作和播放节奏由客户端控制。
+用 Codex 事件驱动独立的 GTK 桌宠（Linux、Python 3.10+）。只想在 [终端 `/pets`](pet.md) 或 [桌面版 Mini](codex-desktop.md) 显示「我呆呆的猫 V0.6」时，分别安装 `pet`（V1）或 `mini`（V3），无需信任 Hook。两种内置伙伴都用 192×208 的格子，动作和播放节奏由客户端控制。
 
 Codex 在事件发生时启动短命令，把 JSON 写入标准输入。呆猫只观察，不提供审批决定、追加上下文或修改会话。个人环境需要本人在 `/hooks` 中检查并决定是否信任。
 
 ## 高清播放与版本切换
 
-独立窗口需要 X11 或 XWayland、GTK 3、PyGObject、Cairo 及其 Python 和 GI 绑定、Pillow 和中文字体。素材根目录须有 `manifest.json` 和从 `frames/动作名/0001.png` 起的完整 768×768 RGBA 序列。V0.5 为 65 段、7286 帧，兼容的 V0.4 为 43 段、2686 帧，均为 30 fps。仅有 Codex WebP 或 `--codex` 采样帧无法启动桌宠。
+独立窗口需要 X11 或 XWayland、GTK 3、PyGObject、Cairo 及其 Python 和 GI 绑定、Pillow 和中文字体。素材根目录须有 `manifest.json` 和从 `frames/动作名/0001.png` 起的完整 768×768 RGBA 序列。V0.6 为 65 段、7348 帧，V0.5 为 65 段、7286 帧，V0.4 为 43 段、2686 帧，均为 30 fps。仅有 Codex WebP 或 `--codex` 采样帧无法启动桌宠。
 
 先在仓库根目录检查素材并试播，无需安装 Hooks：
 
 ```sh
-export DAIMAO_ASSETS="/绝对路径/到/v0.5"
+export DAIMAO_ASSETS="/绝对路径/到/v0.6"
 bin/daimao check --full
 bin/daimao run --source standalone --size 280
 ```

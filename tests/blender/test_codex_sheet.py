@@ -22,7 +22,7 @@ class SheetTest(unittest.TestCase):
         self.script = MOTION / "codex_sheet.py"
         self.manifest = self.root / "manifest.json"
         self.albums = self.script.parents[2] / "daimao/albums"
-        shutil.copyfile(self.albums / "v0.5.json", self.manifest)
+        shutil.copyfile(self.albums / "v0.6.json", self.manifest)
         self.output = self.root / "codex/daimao"
 
     def run_export(self):
@@ -41,7 +41,7 @@ class SheetTest(unittest.TestCase):
         plan = codex_sheet.render_plan(json.loads(self.manifest.read_text()))
         self.assertEqual(set(plan), {"Idle", "SideRun", "Wave", "Done", "Error", "Waiting", "Working", "Thinking"})
         self.assertEqual(sum(map(len, plan.values())), 46)
-        self.assertEqual(list(plan["SideRun"]), [1, 5, 9, 12, 16, 20, 24, 27])
+        self.assertEqual(list(plan["SideRun"]), [1, 3, 6, 8, 11, 13, 16, 18])
         self.assertEqual(list(plan["Error"]), [26, 31, 35, 39, 42])
         self.assertEqual(list(plan["Idle"]), [1, 31, 56, 72, 96, 126])
 
@@ -89,8 +89,8 @@ class SheetTest(unittest.TestCase):
     def test_default_tracks_and_fixed_camera(self):
         rows = [
             ("Idle", [1, 31, 56, 72, 96, 126]),
-            ("SideRun", [5, 9, 12, 16, 20, 24, 27, 1]),
-            ("SideRun", [5, 9, 12, 16, 20, 24, 27, 1]),
+            ("SideRun", [3, 6, 8, 11, 13, 16, 18, 1]),
+            ("SideRun", [3, 6, 8, 11, 13, 16, 18, 1]),
             ("Wave", [17, 24, 30, 45]),
             ("Done", [10, 17, 22, 31, 49]),
             ("Error", [26, 31, 35, 39, 42, 39, 35, 31]),
@@ -117,7 +117,7 @@ class SheetTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         pet = json.loads((self.output / "pet.json").read_text(encoding="utf8"))
         self.assertEqual(pet["id"], "daimao")
-        self.assertEqual(pet["displayName"], "我呆呆的猫 V0.5")
+        self.assertEqual(pet["displayName"], "我呆呆的猫 V0.6")
         self.assertEqual(pet["spritesheetPath"], "spritesheet.webp")
         self.assertNotIn("animations", pet)
         with Image.open(self.output / pet["spritesheetPath"]) as sheet:
@@ -155,9 +155,9 @@ class SheetTest(unittest.TestCase):
         data = json.loads(self.manifest.read_bytes())
         data["clips"] = [row for row in data["clips"] if row["name"] != "Nibble"]
         self.manifest.write_text(json.dumps(data))
-        for i in range(2):
-            if i:
-                shutil.copyfile(self.albums / "v0.4.json", self.manifest)
+        for version in (None, "0.4", "0.5"):
+            if version:
+                shutil.copyfile(self.albums / f"v{version}.json", self.manifest)
             result = self.run_export()
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("manifest.json", result.stderr)

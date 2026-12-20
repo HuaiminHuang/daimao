@@ -44,7 +44,7 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
 }, async t => {
   const require = createRequire(`${modules}/../package.json`)
   const { chromium } = require('playwright')
-  const assets = process.env.DAIMAO_ASSETS || fileURLToPath(new URL('../../blender/local/v0.5/', import.meta.url))
+  const assets = process.env.DAIMAO_ASSETS || fileURLToPath(new URL('../../blender/local/v0.6/', import.meta.url))
   const sheet = await readFile(join(assets, 'dsh-ui/animation.webp'))
   const home = await mkdtemp(join(tmpdir(), 'daimao-ui-'))
   t.after(() => rm(home, { recursive: true, force: true }))

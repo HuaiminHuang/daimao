@@ -55,10 +55,10 @@ class ViewerTest(unittest.TestCase):
         self.assertNotRegex(html, r"https?://|fetch\(|<script[^>]+src=")
 
     def test_new_album_has_chinese_names_and_seekable_breakdowns(self):
-        album = self.script.resolve().parents[2] / "daimao/albums/v0.5.json"
+        album = self.script.resolve().parents[2] / "daimao/albums/v0.6.json"
         self.data = json.loads(album.read_bytes())
         html = self.build().read_text()
-        self.assertIn("V0.5", html)
+        self.assertIn("V0.6", html)
         for label in ("咬狗尾巴草", "荷叶舟划水", "旋伞格挡", "闭眼拉住", "喷嚏", "屈身卸力"):
             self.assertIn(label, html)
 
@@ -151,7 +151,7 @@ class ViewerTest(unittest.TestCase):
             if name in ("WorkLand", "FoxtailIdle", "Foxtail", "Nibble"):
                 kind = "once"
             self.data["clips"].append(dict(name=name, frames=29, kind=kind, file=f"webm/{name}.webm"))
-        self.data["version"] = "0.5"
+        self.data["version"] = "0.6"
         for i in range(14):
             self.data["clips"].append(dict(name=f"Extra{i}", frames=29, kind="loop", file=f"webm/Extra{i}.webm"))
         self.make_media()

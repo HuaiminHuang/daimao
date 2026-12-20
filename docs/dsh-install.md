@@ -10,7 +10,7 @@
 
 Web 可同时安装两个插件。窗口内显示无需 GTK；观察器自身不画猫。专用 Desktop 若也要显示独立桌宠，另开 `bin/daimao run --source dsh`。两处如何选择会话见[信号映射](dsh.md)。
 
-**素材**：仅安装 `dsh` 不需要素材。`dsh-ui` 和 `dsh-desktop` 需要支持 WebP 的 Pillow 和 [V0.5 或 V0.4 的 `dsh-ui/animation.webp`](dsh-ui.md)，专用菜单还使用 `frames/Idle/0001.png`。用 `DAIMAO_ASSETS` 指向素材根目录，或给安装命令加 `--assets "/path/to/assets"`。有完整 PNG 和清单时可在仓库根目录用 `DAIMAO_ASSETS="/path/to/assets" python3 -m daimao.dsh_sheet` 生成或替换该图集。安装器将图集和播放表嵌入插件副本；更新素材后需重新安装。独立桌宠还需要 GTK 3、PyGObject、Cairo 绑定、X11 或 XWayland 及本地动作素材，见[桌面验证](gtk-checks.md)。
+**素材**：仅安装 `dsh` 不需要素材。`dsh-ui` 和 `dsh-desktop` 需要支持 WebP 的 Pillow 和 [V0.6、V0.5 或 V0.4 的 `dsh-ui/animation.webp`](dsh-ui.md)，专用菜单还使用 `frames/Idle/0001.png`。用 `DAIMAO_ASSETS` 指向素材根目录，或给安装命令加 `--assets "/path/to/assets"`。有完整 PNG 和清单时可在仓库根目录用 `DAIMAO_ASSETS="/path/to/assets" python3 -m daimao.dsh_sheet` 生成或替换该图集。安装器将图集和播放表嵌入插件副本；更新素材后需重新安装。独立桌宠还需要 GTK 3、PyGObject、Cairo 绑定、X11 或 XWayland 及本地动作素材，见[桌面验证](gtk-checks.md)。
 
 ## Web：沿用现有配置
 

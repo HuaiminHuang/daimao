@@ -9,7 +9,7 @@
 - `pendingInteraction` 优先，问答与审批共用等待状态。运行中有 `legacy.runningCalls` 时显示执行，否则显示处理。状态取自宿主，可能与套接字事件的先后略有差异。
 - 只有先看到运行中的开放轮次，随后看到同一轮关闭，才依据 `completed` 或 `error`、`blocked`、`max-tokens` 短暂显示完成或出错。取消和单纯打开历史记录不会触发完成。
 - `canvas[data-daimao]` 表示目标状态，`data-clip` 表示实际播放片段。例如工具开始时目标可先变为 `working`，画面会等 180 毫秒再起步，待机花样也会先播完。窗口内状态直接取自宿主，无需启动独立桌宠或连接其套接字。
-- 安装器嵌入[无损 WebP 图集和播放表](dsh-ui.md)（18 段，V0.5 共 920 帧，V0.4 共 832 帧）。画布按 30 fps 播放，缩放使用 `image-rendering: auto`。启用减少动态效果时显示代表帧；解码失败时不画猫。动作切换见[动作说明](motion.md)。
+- 安装器嵌入[无损 WebP 图集和播放表](dsh-ui.md)（18 段，V0.6 和 V0.5 共 920 帧，V0.4 共 832 帧）。画布按 30 fps 播放，缩放使用 `image-rendering: auto`。启用减少动态效果时显示代表帧；解码失败时不画猫。动作切换见[动作说明](motion.md)。
 
 ## 独立桌宠：观察主会话
 
@@ -98,7 +98,7 @@ DSH_CLI_MODULES=/path/to/cli/node_modules node --test tests/adapters/dsh-web.tes
 DSH_CLI_MODULES=/path/to/cli/node_modules \
 DAIMAO_UI_MODULES=/path/to/web/node_modules \
 DAIMAO_UI_CHROMIUM=/path/to/chrome \
-DAIMAO_DSH_GTK_ALBUM=/path/to/v0.5 \
+DAIMAO_DSH_GTK_ALBUM=/path/to/v0.6 \
   node --test tests/adapters/dsh-client.test.mjs
 ```
 

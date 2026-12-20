@@ -28,7 +28,7 @@ PY
 python3 -B -m unittest discover -s tests/blender -p test_ball.py
 ```
 
-旧动作有一部分由 [score.retime](../blender/motion/score.py) 把 24 Hz 的原始时标换成 30 Hz。给它们补标记或修改 `pulse` 前先看模块引入的函数：[side.pulse](../blender/motion/side.py) 接收四个时间点，`rest.pulse` 的最后一个参数表示停留量。
+旧动作有一部分由 [timing.retime](../blender/motion/timing.py) 把 24 Hz 的原始时标换成 30 Hz。给它们补标记或修改 `pulse` 前先看模块引入的函数：[side.pulse](../blender/motion/side.py) 接收四个时间点，`rest.pulse` 的最后一个参数表示停留量。
 
 ## 2. 选择现有模块或加一个模块
 
@@ -66,4 +66,35 @@ python3 -B -m unittest discover -s tests/blender -p test_ball.py
 1. 在[共享动作表](../daimao/contracts/animation.py)的 `SHOWS` 登记中文名，给[任务面板](../daimao/panel/window.py)的 `GROUPS` 加分类。可用的限时行为自动加入[待机抽样](reactions.md)，需要验证整段时长和任务到来时的安全切点。
 2. 新版清单从 `python3 -B blender/motion/score.py` 生成。在新版本路径比较结果和差异，按[版本约定](versions.md)登记，保留已发布的旧合同。仅添加道具或调整曲线也要重新烘焙、渲染并重建各出口；帧数相同无法证明画面来自同一母版。
 3. 评审页自动使用 `SHOWS` 和 `MARKS`。要给第三方 dsh-pet 添加入口，更新 [dsh_pack.py](../blender/motion/dsh_pack.py) 及测试。Codex 和 DSH 内嵌图集有独立槽位和预算，不会自动增加行数。
-4. 先运行[公开检查](contributing.md)，再用有权使用的本地工程完成[重建与检查](../blender/README.md#v05-重建与检查)。半帧检查握点、双脚、耳尖和运镜；成片对照起势、接触、回正、跨段和打断后的姿态。正式产物与报告留在本地。
+4. 先运行[公开检查](contributing.md)，再用有权使用的本地工程完成[重建与检查](../blender/README.md#v06-重建与检查)。半帧检查握点、双脚、耳尖和运镜；成片对照起势、接触、回正、跨段和打断后的姿态。正式产物与报告留在本地。
+
+## 单独试看手腕和步态
+
+V0.6 的[正式编排](../blender/motion/score.py)采用[试演编排](../blender/motion/motion_study.py)的 `MAIN` 机位和对应动作、姿势标记。用自己的 V0.2 本地母版，在仓库根目录执行。第一遍用 `--study`，第二遍从新建目录开始，把末尾的 `--study` 换成 `--study-alt`。两次只换相机，动作和帧号一致。省略这两个参数时构建完整 V0.6。
+
+```sh
+python3 -B -m unittest tests.blender.test_motion_study
+unset PROBE TAKES
+study=$(mktemp -d blender/local/study.XXXXXXXX) || exit 1
+DAIMAO_ASSETS="$study" ./blender/studio -b blender/local/v0.2/Daimao-v0.2.blend \
+  -t 3 --python-exit-code 1 -P blender/motion/build.py -- --study || exit 1
+for check in validate contacts check_study check_ears; do
+  ./blender/studio -b "$study/Candidate.blend" -t 3 --python-exit-code 1 \
+    -P "blender/motion/$check.py" || exit 1
+done
+```
+
+打开候选的 `Showcase`，以 30 fps 看下列四处。试演清单标为 `study`，只含 7 段，不能安装成正式图集。摇草沿用 V0.5 的编排，保留台沿、对焦与原机位，两套试演都不重建这段动作。`check_study.py` 检查画面边缘、拳头和彩球是否遮眼，以及双爪与球的接触；原有的 `check_shot.py` 只用于完整母版。
+
+| `Showcase` 帧号 | 内容 | `--study` | `--study-alt` |
+|---|---|---|---|
+| 1–198 | 连拳 | 固定正面 | 同一固定正面 |
+| 199–368 | 起跑、连跑、回望、收势 | 右移 16°，仰拍 5° | 右移 8°，俯拍 28° |
+| 369–544 | 抛接 | 用 50 帧转到左侧 66°，俯拍 25° | 右侧 31° 仰拍 8°，转到右侧 73° 仰拍 4° |
+| 545–755 | 漏接追球 | 右侧 56°，俯拍 24° | 右侧 60°，平视 |
+
+左右以默认相机面向角色时为准。表中角度是动作主体期间相机相对舞台正前方的角度，侧跑时身体还会向左转 46°。除固定正面的连拳外，镜头在起势时进入，收势时回到待机位，跑步两轮与回头共用同一机位。
+
+- **打拳**：全程沿用待机正面机位。第 1–20 帧先后向两侧迈步，脚向外倾。第 26、36、45 帧从胸前交替打短拳，一爪前送，另一爪回到胸口。双爪使用舞台坐标，只跟随部分身体和头部的横移，避免仰头时把拳带到眼前。第 110 帧起每 3–4 帧换手，头向两侧交替倾斜，下巴划弧，肩膀慢一帧跟上。第 156 帧打出最后一拳，再分两步收脚、闪身、放下双爪。`validate.py` 每半帧检查支撑脚贴地且无滑动，第 22–156 帧双脚保持宽站位。`check_study.py` 测前两拳相对衣服的高度和出拳行程。要细看换手，在 `Boxer` 中按 1、1.5、…、198.5 帧查看 396 个姿势，第 199 帧只用于检查衔接。
+- **侧跑**：连播两轮 `SideRun`，每轮 20 帧。观察跨轮时左脚前送和双爪反摆，以及提前从 `SideIn` 或 `SideRun` 转入 `SideOut` 的姿势。原来的 `Walk`、`Trail` 仍留在正式编排中。
+- **彩球**：托球时双爪沿球面往胸前收，离手后再回收，球的抛物线不变。第 57、61、77、93 帧对照送球、跟随、球顶和接球前的空隙，第 97 帧对照接住和扑空，第 123 帧检查追上反弹后的双爪握点。

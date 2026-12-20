@@ -2,22 +2,22 @@
 
 安装器将 `adapters/dsh-ui/` 复制到本地包 `dsh-plugin-daimao-ui`，在副本的 `client.js` 中填入 Base64 图集和 JSON 转场表。`daimao.dsh_sheet.timeline()` 使用与 GTK 共用的 `next_pose` 生成转场表。插件运行时无需访问外部 URL 或启动 GTK。
 
-从本地 V0.5 或 V0.4 的清单及 768×768 RGBA 帧重新导出：
+从本地 V0.6、V0.5 或 V0.4 的清单及 768×768 RGBA 帧重新导出：
 
 ```sh
-DAIMAO_ASSETS="$PWD/blender/local/v0.5" python3 -m daimao.dsh_sheet
+DAIMAO_ASSETS="$PWD/blender/local/v0.6" python3 -m daimao.dsh_sheet
 ```
 
-输出到素材根目录的 `dsh-ui/animation.webp`。两版均按 30 fps 保留 18 段的全部帧。每帧以左上角 `(80, 15)` 为起点，取 608×741 固定画幅，缩至每格 128×156，按行写入 32 列的单张无损透明 WebP。角色触及画幅边界时导出会报错。
+输出到素材根目录的 `dsh-ui/animation.webp`。三版均按 30 fps 保留 18 段的全部帧。每帧以左上角 `(80, 15)` 为起点，取 608×741 固定画幅，缩至每格 128×156，按行写入 32 列的单张无损透明 WebP。角色触及画幅边界时导出会报错。
 
 | 版本 | 图集尺寸 | 有效帧 | 最后一段 `FoxtailIdle` | RGBA 像素内存（另有解码和浏览器开销） |
 | --- | --- | --- | --- | --- |
-| V0.5 | 4096×4524 | 920（末行留 8 个全透明空格） | 144 帧，4.8 秒 | 约 70.7 MiB |
+| V0.6 / V0.5 | 4096×4524 | 920（末行留 8 个全透明空格） | 144 帧，4.8 秒 | 约 70.7 MiB |
 | V0.4 | 4096×4056 | 832 | 56 帧，约 1.87 秒 | 约 63.4 MiB |
 
-`FoxtailIdle` 从第 777 格起完整播放一遍。长版 `Foxtail`（V0.5 为 300 帧，V0.4 为 150 帧）不收入 DSH 图集。
+`FoxtailIdle` 从第 777 格起完整播放一遍。长版 `Foxtail`（V0.6 和 V0.5 为 300 帧，V0.4 为 150 帧）不收入 DSH 图集。
 
-导出和安装均限制文件大小为 16 MiB，并检查尺寸、每格透明度及边界。安装 `dsh-ui` 时只需图集，安装器按图集尺寸选取对应转场表。若同时存在 `manifest.json`，它必须是与图集版本一致的普通文件，不能使用符号链接。请勿自行缩放或补行。重新导出后按[安装说明](dsh-install.md)卸载再安装对应入口。不要将角色文件或生成包提交到 Git。
+导出和安装均限制文件大小为 16 MiB，并检查尺寸、每格透明度及边界。安装 `dsh-ui` 时只需图集，安装器按图集尺寸选取对应转场表。若同时存在 `manifest.json`，它必须是与图集布局一致的普通文件，不能使用符号链接。V0.5 与 V0.6 共用布局；没有清单时按 V0.5 布局播放，无法从尺寸推断制作版本。请勿自行缩放或补行。重新导出后按[安装说明](dsh-install.md)卸载再安装对应入口。不要将角色文件或生成包提交到 Git。
 
 ## 显示及状态
 
@@ -51,7 +51,7 @@ HOME="$work" TMPDIR="$work" DAIMAO_UI_MODULES=/path/to/node_modules \
   DAIMAO_UI_CHROMIUM=/path/to/chrome xvfb-run -a node --test tests/adapters/dsh-ui.test.mjs
 ```
 
-未设置 `DAIMAO_UI_MODULES` 时仅测试包和插槽注册。浏览器测试默认读取本地 V0.5 图集，可用 `DAIMAO_ASSETS` 指向隔离素材目录。测试在父层设置 `pixelated` 后检查画布计算样式仍为 `auto`，要求待机每秒可见变化次数大于 26 且不超过 32。另检查输入焦点、点击穿透、跨会话隔离、卸载及延迟解码后的释放。
+未设置 `DAIMAO_UI_MODULES` 时仅测试包和插槽注册。浏览器测试默认读取本地 V0.6 图集，可用 `DAIMAO_ASSETS` 指向隔离素材目录。测试在父层设置 `pixelated` 后检查画布计算样式仍为 `auto`，要求待机每秒可见变化次数大于 26 且不超过 32。另检查输入焦点、点击穿透、跨会话隔离、卸载及延迟解码后的释放。
 
 [画布测试](../tests/adapters/dsh-ui.test.mjs)分两步看落脚和衔接：
 

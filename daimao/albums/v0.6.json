@@ -1,0 +1,471 @@
+{
+  "version": "0.6",
+  "fps": 30,
+  "clips": [
+    {
+      "name": "Idle",
+      "kind": "loop",
+      "frames": 150,
+      "file": "webm/Idle.webm"
+    },
+    {
+      "name": "Listen",
+      "kind": "once",
+      "frames": 54,
+      "file": "webm/Listen.webm"
+    },
+    {
+      "name": "CupEar",
+      "kind": "once",
+      "frames": 114,
+      "file": "webm/CupEar.webm"
+    },
+    {
+      "name": "FoxtailIdle",
+      "kind": "once",
+      "frames": 144,
+      "file": "webm/FoxtailIdle.webm"
+    },
+    {
+      "name": "Look",
+      "kind": "once",
+      "frames": 78,
+      "file": "webm/Look.webm"
+    },
+    {
+      "name": "Hesitate",
+      "kind": "once",
+      "frames": 132,
+      "file": "webm/Hesitate.webm"
+    },
+    {
+      "name": "Rub",
+      "kind": "once",
+      "frames": 66,
+      "file": "webm/Rub.webm"
+    },
+    {
+      "name": "Wash",
+      "kind": "once",
+      "frames": 150,
+      "file": "webm/Wash.webm"
+    },
+    {
+      "name": "Peekaboo",
+      "kind": "once",
+      "frames": 78,
+      "file": "webm/Peekaboo.webm"
+    },
+    {
+      "name": "Hush",
+      "kind": "once",
+      "frames": 126,
+      "file": "webm/Hush.webm"
+    },
+    {
+      "name": "ThinkingIn",
+      "kind": "enter",
+      "frames": 18,
+      "file": "webm/ThinkingIn.webm"
+    },
+    {
+      "name": "Thinking",
+      "kind": "hold",
+      "frames": 75,
+      "file": "webm/Thinking.webm"
+    },
+    {
+      "name": "ThinkingOut",
+      "kind": "exit",
+      "frames": 14,
+      "file": "webm/ThinkingOut.webm"
+    },
+    {
+      "name": "WorkIn",
+      "kind": "once",
+      "frames": 8,
+      "file": "webm/WorkIn.webm"
+    },
+    {
+      "name": "Working",
+      "kind": "loop",
+      "frames": 32,
+      "file": "webm/Working.webm"
+    },
+    {
+      "name": "Groove",
+      "kind": "loop",
+      "frames": 32,
+      "file": "webm/Groove.webm"
+    },
+    {
+      "name": "WorkOut",
+      "kind": "once",
+      "frames": 8,
+      "file": "webm/WorkOut.webm"
+    },
+    {
+      "name": "WaitingIn",
+      "kind": "enter",
+      "frames": 15,
+      "file": "webm/WaitingIn.webm"
+    },
+    {
+      "name": "Waiting",
+      "kind": "hold",
+      "frames": 75,
+      "file": "webm/Waiting.webm"
+    },
+    {
+      "name": "WaitingOut",
+      "kind": "exit",
+      "frames": 13,
+      "file": "webm/WaitingOut.webm"
+    },
+    {
+      "name": "WorkLand",
+      "kind": "once",
+      "frames": 8,
+      "file": "webm/WorkLand.webm"
+    },
+    {
+      "name": "Done",
+      "kind": "once",
+      "frames": 60,
+      "file": "webm/Done.webm"
+    },
+    {
+      "name": "Trail",
+      "kind": "once",
+      "frames": 198,
+      "file": "webm/Trail.webm"
+    },
+    {
+      "name": "SideIn",
+      "kind": "enter",
+      "frames": 30,
+      "file": "webm/SideIn.webm"
+    },
+    {
+      "name": "SideRun",
+      "kind": "hold",
+      "frames": 20,
+      "file": "webm/SideRun.webm"
+    },
+    {
+      "name": "SideLook",
+      "kind": "hold",
+      "frames": 65,
+      "file": "webm/SideLook.webm"
+    },
+    {
+      "name": "SideOut",
+      "kind": "exit",
+      "frames": 35,
+      "file": "webm/SideOut.webm"
+    },
+    {
+      "name": "Shades",
+      "kind": "once",
+      "frames": 75,
+      "file": "webm/Shades.webm"
+    },
+    {
+      "name": "Walk",
+      "kind": "loop",
+      "frames": 30,
+      "file": "webm/Walk.webm"
+    },
+    {
+      "name": "Wave",
+      "kind": "once",
+      "frames": 55,
+      "file": "webm/Wave.webm"
+    },
+    {
+      "name": "Caught",
+      "kind": "once",
+      "frames": 55,
+      "file": "webm/Caught.webm"
+    },
+    {
+      "name": "Pet",
+      "kind": "once",
+      "frames": 48,
+      "file": "webm/Pet.webm"
+    },
+    {
+      "name": "Row",
+      "kind": "once",
+      "frames": 288,
+      "file": "webm/Row.webm"
+    },
+    {
+      "name": "Duckling",
+      "kind": "once",
+      "frames": 225,
+      "file": "webm/Duckling.webm"
+    },
+    {
+      "name": "Harvest",
+      "kind": "once",
+      "frames": 234,
+      "file": "webm/Harvest.webm"
+    },
+    {
+      "name": "Bloom",
+      "kind": "once",
+      "frames": 258,
+      "file": "webm/Bloom.webm"
+    },
+    {
+      "name": "Flutter",
+      "kind": "once",
+      "frames": 150,
+      "file": "webm/Flutter.webm"
+    },
+    {
+      "name": "Foxtail",
+      "kind": "once",
+      "frames": 300,
+      "file": "webm/Foxtail.webm"
+    },
+    {
+      "name": "Nibble",
+      "kind": "once",
+      "frames": 240,
+      "file": "webm/Nibble.webm"
+    },
+    {
+      "name": "Toss",
+      "kind": "once",
+      "frames": 176,
+      "file": "webm/Toss.webm"
+    },
+    {
+      "name": "Fumble",
+      "kind": "once",
+      "frames": 211,
+      "file": "webm/Fumble.webm"
+    },
+    {
+      "name": "ReachHop",
+      "kind": "once",
+      "frames": 126,
+      "file": "webm/ReachHop.webm"
+    },
+    {
+      "name": "DragIn",
+      "kind": "enter",
+      "frames": 19,
+      "file": "webm/DragIn.webm"
+    },
+    {
+      "name": "Drag",
+      "kind": "hold",
+      "frames": 40,
+      "file": "webm/Drag.webm"
+    },
+    {
+      "name": "DragOut",
+      "kind": "exit",
+      "frames": 33,
+      "file": "webm/DragOut.webm"
+    },
+    {
+      "name": "Error",
+      "kind": "once",
+      "frames": 70,
+      "file": "webm/Error.webm"
+    },
+    {
+      "name": "Dizzy",
+      "kind": "once",
+      "frames": 150,
+      "file": "webm/Dizzy.webm"
+    },
+    {
+      "name": "Potion",
+      "kind": "once",
+      "frames": 210,
+      "file": "webm/Potion.webm"
+    },
+    {
+      "name": "Boxer",
+      "kind": "once",
+      "frames": 198,
+      "file": "webm/Boxer.webm"
+    },
+    {
+      "name": "FanStrike",
+      "kind": "once",
+      "frames": 192,
+      "file": "webm/FanStrike.webm"
+    },
+    {
+      "name": "Parasol",
+      "kind": "once",
+      "frames": 240,
+      "file": "webm/Parasol.webm"
+    },
+    {
+      "name": "Gong",
+      "kind": "once",
+      "frames": 78,
+      "file": "webm/Gong.webm"
+    },
+    {
+      "name": "Drum",
+      "kind": "once",
+      "frames": 100,
+      "file": "webm/Drum.webm"
+    },
+    {
+      "name": "Horn",
+      "kind": "once",
+      "frames": 228,
+      "file": "webm/Horn.webm"
+    },
+    {
+      "name": "Shuffle",
+      "kind": "once",
+      "frames": 168,
+      "file": "webm/Shuffle.webm"
+    },
+    {
+      "name": "Dance",
+      "kind": "once",
+      "frames": 120,
+      "file": "webm/Dance.webm"
+    },
+    {
+      "name": "Encore",
+      "kind": "once",
+      "frames": 300,
+      "file": "webm/Encore.webm"
+    },
+    {
+      "name": "Ten",
+      "kind": "once",
+      "frames": 75,
+      "file": "webm/Ten.webm"
+    },
+    {
+      "name": "Clear",
+      "kind": "once",
+      "frames": 90,
+      "file": "webm/Clear.webm"
+    },
+    {
+      "name": "Photo",
+      "kind": "once",
+      "frames": 120,
+      "file": "webm/Photo.webm"
+    },
+    {
+      "name": "DozePeek",
+      "kind": "once",
+      "frames": 270,
+      "file": "webm/DozePeek.webm"
+    },
+    {
+      "name": "SleepIn",
+      "kind": "enter",
+      "frames": 105,
+      "file": "webm/SleepIn.webm"
+    },
+    {
+      "name": "Sleep",
+      "kind": "hold",
+      "frames": 105,
+      "file": "webm/Sleep.webm"
+    },
+    {
+      "name": "SleepOut",
+      "kind": "exit",
+      "frames": 85,
+      "file": "webm/SleepOut.webm"
+    },
+    {
+      "name": "Bow",
+      "kind": "once",
+      "frames": 83,
+      "file": "webm/Bow.webm"
+    }
+  ],
+  "sequence": [
+    "Idle",
+    "Listen",
+    "CupEar",
+    "FoxtailIdle",
+    "Look",
+    "Hesitate",
+    "Rub",
+    "Wash",
+    "Peekaboo",
+    "Hush",
+    "ThinkingIn",
+    "Thinking",
+    "ThinkingOut",
+    "WorkIn",
+    "Working",
+    "Working",
+    "Groove",
+    "WorkOut",
+    "WaitingIn",
+    "Waiting",
+    "WaitingOut",
+    "WorkLand",
+    "WorkIn",
+    "Working",
+    "Groove",
+    "Working",
+    "WorkOut",
+    "Done",
+    "Trail",
+    "SideIn",
+    "SideRun",
+    "SideRun",
+    "SideLook",
+    "SideOut",
+    "Shades",
+    "Walk",
+    "Walk",
+    "Wave",
+    "Caught",
+    "Pet",
+    "Row",
+    "Duckling",
+    "Harvest",
+    "Bloom",
+    "Flutter",
+    "Foxtail",
+    "Nibble",
+    "Toss",
+    "Fumble",
+    "ReachHop",
+    "DragIn",
+    "Drag",
+    "DragOut",
+    "Error",
+    "Dizzy",
+    "Potion",
+    "Boxer",
+    "FanStrike",
+    "Parasol",
+    "Gong",
+    "Drum",
+    "Horn",
+    "Shuffle",
+    "Dance",
+    "Encore",
+    "Ten",
+    "Clear",
+    "Photo",
+    "DozePeek",
+    "SleepIn",
+    "Sleep",
+    "SleepOut",
+    "Bow"
+  ]
+}

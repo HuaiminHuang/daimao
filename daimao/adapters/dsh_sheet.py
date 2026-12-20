@@ -24,7 +24,10 @@ CLIPS = {
     "FoxtailIdle": 56,
 }
 STILLS = {"Idle": 0, "Thinking": 15, "Working": 7, "Waiting": 18, "Done": 21, "Error": 30}
+# Only the standalone sheet's layout can be inferred from its dimensions.
+# V0.6 changes no task tiles, so it shares the V0.5 layout.
 LAYOUTS = {"0.4": CLIPS, "0.5": {**CLIPS, "FoxtailIdle": 144}}
+LAYOUTS["0.6"] = LAYOUTS["0.5"]
 SIZES = {
     version: (COLUMNS * CELL[0], ((sum(clips.values()) + COLUMNS - 1) // COLUMNS) * CELL[1])
     for version, clips in LAYOUTS.items()
@@ -70,8 +73,9 @@ def _validate(data):
     try:
         with Image.open(BytesIO(data), formats=["WEBP"]) as sheet:
             versions = [v for v, size in SIZES.items() if size == sheet.size]
-            if len(versions) != 1 or sheet.mode != "RGBA" or getattr(sheet, "n_frames", None) != 1:
-                raise ValueError(f"{FILE}：需要 V0.4 或 V0.5 的完整透明任务图集")
+            if (not versions or any(LAYOUTS[v] != LAYOUTS[versions[0]] for v in versions)
+                    or sheet.mode != "RGBA" or getattr(sheet, "n_frames", None) != 1):
+                raise ValueError(f"{FILE}：需要 V0.4、V0.5 或 V0.6 的完整透明任务图集")
             version = versions[0]
             alpha = sheet.getchannel("A")
     except (OSError, Image.DecompressionBombError) as exc:
@@ -104,9 +108,10 @@ def read_versioned(root: Path) -> tuple[bytes, str]:
         return data, version
     if not stat.S_ISREG(info.st_mode):
         raise ValueError(f"{manifest}：需要本地普通文件")
-    if Album(root).version != version:
+    album_version = Album(root).version
+    if LAYOUTS[album_version] != LAYOUTS[version]:
         raise ValueError(f"{manifest}：动作版本与任务图集不一致")
-    return data, version
+    return data, album_version
 
 
 def read(root: Path):

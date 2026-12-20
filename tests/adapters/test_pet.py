@@ -60,7 +60,7 @@ class PetTest(unittest.TestCase):
         preference = '[tui]\npet = "custom:daimao"\n'
         config.write_text(preference)
         manifest = json.loads(self.manifest.read_text())
-        for name in ("呆猫", "我呆呆的猫 V0.4", "我呆呆的猫 V0.5", "呆猫"):
+        for name in ("呆猫", "我呆呆的猫 V0.4", "我呆呆的猫 V0.5", "我呆呆的猫 V0.6", "呆猫"):
             self.manifest.write_text(json.dumps(dict(manifest, displayName=name)))
             self.assertTrue(pet.install(self.home, self.assets))
             self.assertTrue(pet.status(self.home))
@@ -137,7 +137,7 @@ class PetTest(unittest.TestCase):
         for text in (
             "{",
             original.replace("daimao", "other"),
-            json.dumps(dict(json.loads(original), displayName="我呆呆的猫 V0.6")),
+            json.dumps(dict(json.loads(original), displayName="我呆呆的猫 V0.7")),
             '{"extra":true,' + original[1:],
             original.replace("spritesheet.webp", "../spritesheet.webp"),
             '{"id":"other",' + original[1:],
@@ -176,8 +176,8 @@ class PetTest(unittest.TestCase):
         self.assertFalse(pet.install(self.home, self.assets))
 
     def test_mini_upgrade_is_independent(self):
-        self.assertEqual(pet.MANIFEST["displayName"], "我呆呆的猫 V0.5")
-        self.assertEqual(pet.MINI_MANIFEST["displayName"], "我呆呆的猫 V0.5")
+        self.assertEqual(pet.MANIFEST["displayName"], "我呆呆的猫 V0.6")
+        self.assertEqual(pet.MINI_MANIFEST["displayName"], "我呆呆的猫 V0.6")
         pet.install(self.home, self.assets)
         mini = self.source.with_name("daimao-mini")
         mini.mkdir()
@@ -186,7 +186,7 @@ class PetTest(unittest.TestCase):
             for col in range(8 if row in (9, 10) else 4):
                 image.putpixel((192 * col, 208 * row), (100, 80, 70, 255))
         image.save(mini / pet.SHEET, lossless=True)
-        for name in ("我呆呆的猫 V0.4", "我呆呆的猫 V0.5"):
+        for name in ("我呆呆的猫 V0.4", "我呆呆的猫 V0.5", "我呆呆的猫 V0.6"):
             (mini / "pet.json").write_text(json.dumps(dict(pet.MINI_MANIFEST, displayName=name)))
             self.assertTrue(pet.install(self.home, self.assets, mini=True))
             self.assertEqual(pet.installed_name(self.home, mini=True), name)
@@ -196,13 +196,13 @@ class PetTest(unittest.TestCase):
             pet.install(self.home, self.assets, mini=True)
 
     def test_old_album_cannot_supply_new_label(self):
-        self.manifest.write_text(json.dumps(dict(pet.MANIFEST, displayName="我呆呆的猫 V0.5")))
+        self.manifest.write_text(json.dumps(dict(pet.MANIFEST, displayName="我呆呆的猫 V0.6")))
         old = CURRENT_MANIFEST.with_name("v0.4.json")
         (self.assets / "manifest.json").write_bytes(old.read_bytes())
         self.assert_invalid()
 
     def test_current_album_rejects_stale_export(self):
-        current = CURRENT_MANIFEST.with_name("v0.5.json")
+        current = CURRENT_MANIFEST.with_name("v0.6.json")
         (self.assets / "manifest.json").write_bytes(current.read_bytes())
         self.assert_invalid()
         self.manifest.write_text(json.dumps(pet.MANIFEST))

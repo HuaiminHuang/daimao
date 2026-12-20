@@ -1,10 +1,10 @@
 # GTK 正式素材验收
 
 在仓库根目录运行。[验收脚本](../tests/desktop/test_gtk_album.py)固定读取
-`blender/local/v0.5/manifest.json` 和 `frames/动作名/0001.png` 起的完整序列。
-[V0.5 清单](../daimao/albums/v0.5.json)含 65 段、7286 帧，30 fps，768×768 RGBA。
+`blender/local/v0.6/manifest.json` 和 `frames/动作名/0001.png` 起的完整序列。
+[V0.6 清单](../daimao/albums/v0.6.json)含 65 段、7348 帧，30 fps，768×768 RGBA。
 脚本核对动作名、逐段帧数和所有 PNG 的头尾，窗口只抽样播放。要逐帧解码并检查透明通道和构图，另跑
-`bin/daimao check --full --assets blender/local/v0.5`。
+`bin/daimao check --full --assets blender/local/v0.6`。
 
 需要 GTK 3、PyGObject、PyCairo、gi-cairo、支持 XCB 的 Pillow、中文字体、Node.js 22+、
 `xvfb-run`、`xauth`、`xdotool`、`xsetroot`、`dbus-run-session`、libX11 和 libXext。
@@ -30,7 +30,7 @@ Xvfb 和私有 D-Bus，使用临时 HOME 和独立运行目录，每个缩放限
 ```sh
 for scale in 1 2; do
   DAIMAO_XVFB=1 GDK_BACKEND=x11 GDK_SCALE="$scale" \
-  DAIMAO_GTK_PLAYLIST="$PWD/blender/local/v0.5" \
+  DAIMAO_GTK_PLAYLIST="$PWD/blender/local/v0.6" \
     xvfb-run -a -s '-screen 0 2560x1800x24 -nolisten tcp' dbus-run-session -- \
     python3 -B -m unittest discover -s tests/desktop -p test_panel.py -k PlaylistTest -v || exit 1
 done
@@ -38,11 +38,11 @@ done
 
 画布宽 280 逻辑像素。测试按中文名查找并点播，在上一段中途点下一项，用 GTK `after-paint` 核对每次换帧的动作名和帧号。小跑要跑两圈再回头。最后进入打盹，熟睡一圈后把「挥爪」设为常驻，检查完整醒来动作、挥爪一轮以及下一轮首帧。
 
-每个倍率下，V0.5 的 43 项共 6646 帧，约 3 分 42 秒；将路径换成 `v0.4` 可复测 21 项、2046 帧。帧数和平均帧率计到醒来结束，不含额外的常驻挥爪。相同姿势的重复重绘只计一次，漏帧、错序或图像缓存超过 96 MiB 会报错。此项不截图，画面内容和透明区另用上面的拼图检查。
+每个倍率下，V0.6 的 43 项共 6698 帧，约 3 分 43 秒；将路径换成 `v0.4` 可复测 21 项、2046 帧。帧数和平均帧率计到醒来结束，不含额外的常驻挥爪。相同姿势的重复重绘只计一次，漏帧、错序或图像缓存超过 96 MiB 会报错。此项不截图，画面内容和透明区另用上面的拼图检查。
 
 ## 280 px 与高清入口
 
-执行 `bin/daimao install desktop` 后，应用菜单「呆猫」的「跟随 Codex（高清大图）」使用完整 PNG 序列，等效于 `bin/daimao run --source codex --size 280`。普通「跟随 Codex」不指定大小。V0.4 到 V0.5 可[更新同一受管菜单](versions.md#选择素材)。
+执行 `bin/daimao install desktop` 后，应用菜单「呆猫」的「跟随 Codex（高清大图）」使用完整 PNG 序列，等效于 `bin/daimao run --source codex --size 280`。普通「跟随 Codex」不指定大小。V0.4、V0.5 到 V0.6 可[更新同一受管菜单](versions.md#选择素材)。
 
 `tests/release/test_cli.py` 检查菜单参数和旧入口卸载；`tests/desktop/test_session.py` 检查已运行的窗口切换到 280 逻辑像素后，实际宽度为 `280 × GDK_SCALE`。正式素材检查在 280、384 px 下对照原帧和低分辨率放大样本，拼图和两轮帧率测量覆盖 240、384 px。
 

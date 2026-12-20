@@ -34,11 +34,11 @@ def check(eyewear, glint, sign):
 
 play("Lean", 0)
 check(False, False, False)
-play("SideRun", 8)
-assert degrees(rig.pose.bones["Root"].rotation_euler.y) < -50
+play("SideRun", 18)
+assert abs(degrees(rig.pose.bones["Root"].rotation_euler.y) + 46) < .01
 assert s.objects["Foot.L"].matrix_world.translation.z > 0.41
 play("SideLook", 29)
-assert degrees(rig.pose.bones["Root"].rotation_euler.y) < -50
+assert abs(degrees(rig.pose.bones["Root"].rotation_euler.y) + 46) < .01
 play("Shades", 28)
 check(True, False, False)
 play("Shades", 36)
@@ -103,10 +103,13 @@ def distance(a, b):
 for side in "LR":
     # A profile step should still be legible on a 180 px desktop.
     extents = []
-    for f in range(15):
-        play("SideRun", f + (15 if side == "R" else 0))
+    for f in range(10):
+        play("SideRun", f + (10 if side == "R" else 0))
+        cam = s.camera.matrix_world.inverted()
         extents.append(abs(screen("Foot.L").x - screen("Foot.R").x))
     assert max(extents) > 0.21, (side, max(extents))
+play("Idle", 0)
+cam = s.camera.matrix_world.inverted()
 for f in range(13, 86):
     play("Drum", f)
     for side in "LR":

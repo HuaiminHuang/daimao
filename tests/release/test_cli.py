@@ -138,7 +138,7 @@ class Commands(unittest.TestCase):
         self.cli("install", "desktop")
         link = self.base / ".local/bin/daimao"
         self.assertTrue(link.is_symlink() and os.access(link, os.X_OK))
-        self.assertIn("0.5.0", subprocess.check_output([link, "--version"], cwd=self.base, text=True))
+        self.assertIn("0.6.0", subprocess.check_output([link, "--version"], cwd=self.base, text=True))
         stamp = target.stat().st_mtime_ns
         self.cli("install", "desktop")
         self.assertEqual(target.stat().st_mtime_ns, stamp)
@@ -246,17 +246,24 @@ class Commands(unittest.TestCase):
 
     def test_desktop_upgrade_and_rollback_only_for_versioned_siblings(self):
         old = album(self.art / "v0.4")
-        new = album(self.art / "v0.5", current=True)
+        new = album(self.art / "v0.6", current=True)
         target = self.base / ".local/share/applications/daimao.desktop"
         self.cli("install", "desktop", "--assets", old)
         prior = target.read_text()
         legacy = prior.split("\n[Desktop Action Settings]")[0].replace("Settings;", "")
         target.write_text(legacy)
         self.cli("install", "desktop", "--assets", new)
+        self.assertEqual(target.read_text(), prior.replace("/v0.4", "/v0.6"))
+        from daimao.release import CURRENT_MANIFEST
+
+        middle = album(self.art / "v0.5", manifest=CURRENT_MANIFEST.with_name("v0.5.json"))
+        self.cli("install", "desktop", "--assets", middle)
         self.assertEqual(target.read_text(), prior.replace("/v0.4", "/v0.5"))
+        self.cli("install", "desktop", "--assets", new)
+        self.assertEqual(target.read_text(), prior.replace("/v0.4", "/v0.6"))
         self.cli("install", "desktop", "--assets", old)
         self.assertEqual(target.read_text(), prior)
-        self.cli("install", "desktop", "--assets", album(self.base / "v0.5", current=True), ok=False)
+        self.cli("install", "desktop", "--assets", album(self.base / "v0.6", current=True), ok=False)
         self.assertEqual(target.read_text(), prior)
         target.write_text(legacy + "\n# custom\n")
         self.cli("install", "desktop", "--assets", new, ok=False)
@@ -317,15 +324,15 @@ class Commands(unittest.TestCase):
     def test_version_and_default_album_ignore_previous_install(self):
         from daimao import assets
 
-        self.assertEqual(self.cli("--version").strip(), "0.5.0")
-        local = self.base / "blender/local/v0.5"
+        self.assertEqual(self.cli("--version").strip(), "0.6.0")
+        local = self.base / "blender/local/v0.6"
         with (patch.dict(os.environ, XDG_DATA_HOME=str(self.base), DAIMAO_ASSETS=""),
               patch.object(assets, "LOCAL_ROOT", local, create=True)):
             (self.base / "daimao/v0.3").mkdir(parents=True)
             local.mkdir(parents=True)
             (local / "manifest.json").touch()
             self.assertEqual(assets.default_root(), local)
-            installed = self.base / "daimao/v0.5"
+            installed = self.base / "daimao/v0.6"
             installed.mkdir()
             self.assertEqual(assets.default_root(), installed)
 

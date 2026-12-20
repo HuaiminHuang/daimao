@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from .assets import Album
-from .release import REPO, SERIES
+from .release import ALBUM_VERSIONS, REPO
 from .xdg import data_home, quote_exec
 
 
@@ -56,9 +56,10 @@ def manage(action: str, root: Path):
     previous = target.read_bytes() if target.exists() else None
     migrate = previous not in (None, expected, _entry(root, generation=1), _entry(root, generation=2))
     if migrate:
-        sibling = {SERIES: "v0.4", "v0.4": SERIES}.get(root.name)
-        if (action != "install" or not sibling
-                or not any(previous == _entry(root.with_name(sibling), generation=n) for n in (1, 2, 3))):
+        siblings = {f"v{v}" for v in ALBUM_VERSIONS}
+        if (action != "install" or root.name not in siblings
+                or not any(previous == _entry(root.with_name(sibling), generation=n)
+                           for sibling in siblings - {root.name} for n in (1, 2, 3))):
             raise ValueError(f"{target}：保留已有的启动项，请检查路径或本地更改")
     if action == "install":
         album = Album(root)

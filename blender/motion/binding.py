@@ -447,10 +447,21 @@ def pose(values):
         out[ear, "Fold"] = (clamp(0.14 + c("fold")),)
         write("EarTip." + side)
         foot = "Foot." + side
+        shift = Vector((0, -c("stride"), c("step")))
+        angle = rotation(-c("toe"))
+        if c("sidestep") or c("splay"):
+            # Step along the same stage axis used for props. The foot pivots
+            # above its centre, so tipping it changes the height of its sole.
+            shift += props.RIGHT * (sign * c("sidestep"))
+            angle = Matrix.Rotation(radians(sign * c("splay")), 3, props.FRONT) @ angle
+            pivot = rig.data.bones[foot].head_local
+            shoe = s.objects[foot]
+            bottom = min(angle[2].dot(shoe.location + v.co - pivot) for v in shoe.data.vertices)
+            shift.z -= pivot.z + bottom
         write(
             foot,
-            basis[foot].transposed() @ Vector((0, -c("stride"), c("step"))),
-            orient(foot, rotation(-c("toe"))),
+            basis[foot].transposed() @ shift,
+            orient(foot, angle),
         )
         # Rotate in the torso plane, keeping the silhouette broad at high lifts.
         arm = "Arm." + side

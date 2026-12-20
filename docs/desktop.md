@@ -4,10 +4,10 @@
 
 需要 X11 或 XWayland、Python 3.10+、GTK 3、PyGObject、PyCairo、GI 的 Cairo 绑定、Pillow 和中文字体。`bin/daimao` 使用 `/usr/bin/python3 -I`，请确保该解释器能加载这些库。播放不需要 Blender 或助手账号。
 
-自备有权使用的 V0.5 或 V0.4 素材。根目录需有 `manifest.json` 和 `frames/动作名/0001.png` 起的完整 768×768 RGBA 序列。备好后在仓库根目录执行：
+自备有权使用的 V0.6、V0.5 或 V0.4 素材。根目录需有 `manifest.json` 和 `frames/动作名/0001.png` 起的完整 768×768 RGBA 序列。备好后在仓库根目录执行：
 
 ```sh
-export DAIMAO_ASSETS="/绝对路径/到/v0.5"
+export DAIMAO_ASSETS="/绝对路径/到/v0.6"
 bin/daimao check --full
 bin/daimao run --size 240 --settings
 ```

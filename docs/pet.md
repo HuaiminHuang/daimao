@@ -1,6 +1,6 @@
 # 安装呆猫图集：Codex 终端 `/pets`
 
-当前角色名为「我呆呆的猫 V0.5」。终端使用九行 V1 图集（`daimao`），桌面版 [Mini](codex-desktop.md) 使用十七行 V3 图集（`daimao-mini`）。V1、V3 是客户端格式。两包可在同一个 `CODEX_HOME` 中分别安装、选择和回退，无需 Hooks 或 GTK。
+当前角色名为「我呆呆的猫 V0.6」。终端使用九行 V1 图集（`daimao`），桌面版 [Mini](codex-desktop.md) 使用十七行 V3 图集（`daimao-mini`）。V1、V3 是客户端格式。两包可在同一个 `CODEX_HOME` 中分别安装、选择和回退，无需 Hooks 或 GTK。
 
 ## 安装
 
@@ -9,15 +9,15 @@
 在仓库根目录执行，确保 `CODEX_HOME` 与目标客户端一致（默认 `~/.codex`）：
 
 ```sh
-bin/daimao install pet --assets "/绝对路径/到/v0.5"
+bin/daimao install pet --assets "/绝对路径/到/v0.6"
 bin/daimao status pet
 ```
 
-`--assets` 指向包含 `codex/` 的目录。省略时依次选用非空的 `DAIMAO_ASSETS`、已安装的 `daimao/v0.5`、有清单的 `blender/local/v0.5`、已安装的 `daimao/v0.4`、`blender/local/v0.4`。选定目录后，缺图集不会继续向下查找。用户数据目录及清单规则见[版本说明](versions.md)。
+`--assets` 指向包含 `codex/` 的目录。省略时依次选用非空的 `DAIMAO_ASSETS`、已安装的 `daimao/v0.6`、有清单的 `blender/local/v0.6`、已安装的 `daimao/v0.5`、有清单的 `blender/local/v0.5`、已安装的 `daimao/v0.4`、`blender/local/v0.4`。选定目录后，缺图集不会继续向下查找。用户数据目录及清单规则见[版本说明](versions.md)。
 
 安装程序将两个文件和摘要记录 `.daimao-v1.sha256` 发布到 `$CODEX_HOME/pets/daimao/`。`status pet` 显示实际登记的名称；`已登记` 表示本地文件与记录通过校验，不能确认客户端已加载或选中。已登录桌面版可能将 V1 同步到账号，详见 [Mini 版本说明](codex-desktop.md#仍能看到旧版呆猫)。
 
-**自行打包**：准备 V0.5 完整动作清单和 `frames/` 下所需的 46 张 768×768 RGBA PNG（可用 [render.py](../blender/motion/render.py) 的 `--codex` 生成），执行 `DAIMAO_ASSETS="/绝对路径/到/v0.5" python3 blender/motion/codex_sheet.py`。这会替换同名导出文件，随后仍需安装。当前[打包器](../blender/motion/codex_sheet.py)拒绝 V0.4 清单，即使采样帧齐全也不能用于导出 V0.5。
+**自行打包**：准备 V0.6 完整动作清单和 `frames/` 下所需的 46 张 768×768 RGBA PNG（可用 [render.py](../blender/motion/render.py) 的 `--codex` 生成），执行 `DAIMAO_ASSETS="/绝对路径/到/v0.6" python3 blender/motion/codex_sheet.py`。这会替换同名导出文件，随后仍需安装。当前[打包器](../blender/motion/codex_sheet.py)拒绝 V0.4、V0.5 清单，即使采样帧齐全也不能用于导出 V0.6。
 
 ## 选择呆猫
 
@@ -29,7 +29,7 @@ bin/daimao status pet
 
 ## 卸载、更新和冲突
 
-**更新或回退无需先卸载。** 已登记且校验通过的包可直接重复执行 `install pet`。指定 V0.5 可升级或刷新同版，内容相同则跳过。要回退，使用保留的 V0.4 终端导出，随后重启 Codex 并用 `/pets` 核对：
+**更新或回退无需先卸载。** 已登记且校验通过的包可直接重复执行 `install pet`。指定 V0.6 可升级或刷新同版，内容相同则跳过。要回退，使用保留的 V0.4 终端导出，随后重启 Codex 并用 `/pets` 核对：
 
 ```sh
 bin/daimao install pet --assets "/绝对路径/到/v0.4"
@@ -46,7 +46,7 @@ bin/daimao status pet
 
 ## 图集规格和验收
 
-当前 `pet.json` 仅含 `id: daimao`、`displayName: 我呆呆的猫 V0.5`、`spritesheetPath: spritesheet.webp` 三项。九行 V1 包省略 `spriteVersionNumber`，请勿直接标成 V3。安装程序解码单帧 1536×1872 RGBA WebP，逐行检查 6、8、8、4、5、8、6、6、6 个有效格。每格须同时包含全透明和可见像素，行尾未用格可留空。
+当前 `pet.json` 仅含 `id: daimao`、`displayName: 我呆呆的猫 V0.6`、`spritesheetPath: spritesheet.webp` 三项。九行 V1 包省略 `spriteVersionNumber`，请勿直接标成 V3。安装程序解码单帧 1536×1872 RGBA WebP，逐行检查 6、8、8、4、5、8、6、6、6 个有效格。每格须同时包含全透明和可见像素，行尾未用格可留空。
 
 ### V0.5 实测
 
@@ -73,7 +73,7 @@ python3 -B -m unittest discover -s tests/adapters -p test_pet.py
 DAIMAO_CODEX_TUI=1 python3 -B -m unittest discover -s tests/adapters -p test_codex_tui.py -v
 ```
 
-终端验收需要 `pexpect`、支持 `bwrap --unshare-all` 的 Linux 和[脚本指定位置](../tests/adapters/test_codex_tui.py)的 Codex CLI 0.177.4 原生程序。脚本通过 `LOCAL_ROOT` 读取 `blender/local/v0.5/codex/`，不使用 `DAIMAO_ASSETS`。缺少 `daimao/` 的 WebP 时跳过两项，缺少 `daimao-mini/` 的 WebP 时只跳过共存检查。跳过不代表通过。
+终端验收需要 `pexpect`、支持 `bwrap --unshare-all` 的 Linux 和[脚本指定位置](../tests/adapters/test_codex_tui.py)的 Codex CLI 0.177.4 原生程序。脚本通过 `LOCAL_ROOT` 读取 `blender/local/v0.6/codex/`，不使用 `DAIMAO_ASSETS`。缺少 `daimao/` 的 WebP 时跳过两项，缺少 `daimao-mini/` 的 WebP 时只跳过共存检查。跳过不代表通过。
 
 ### 检查任务中的换姿
 
@@ -86,4 +86,4 @@ DAIMAO_CODEX_TUI=1 DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 
 [轮次测试](../tests/adapters/test_codex_turn.py)先将图集装到私有临时目录。Codex 和模拟的 Responses 服务在同一个隔离网络中运行，只有回环接口。脚本向伪终端提交固定的测试文字，等工作行的六个姿势全部出现后返回一条本地回复。它逐张解码 Kitty PNG，比对 192×208 RGBA 像素，并核对待机、工作、审阅和回到待机的顺序。连续重绘同一姿势只记一次。
 
-合成图集可以独立运行；有本地 V0.5 终端图集时还会复测正式文件。此项无需登录、模型密钥或 Hooks 信任。它只能观测终端发送的帧，无法判断实体终端的缩放和显示延迟，也不覆盖桌面 Mini。
+合成图集可以独立运行；有本地 V0.6 终端图集时还会复测正式文件。此项无需登录、模型密钥或 Hooks 信任。它只能观测终端发送的帧，无法判断实体终端的缩放和显示延迟，也不覆盖桌面 Mini。

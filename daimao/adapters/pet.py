@@ -14,7 +14,7 @@ from io import BytesIO
 from pathlib import Path
 
 from ..contracts.codex import MANIFEST, MINI_MANIFEST, SHEET
-from ..release import parse_album
+from ..release import ALBUM_VERSIONS, parse_album
 
 LEGACY_MANIFEST = dict(MANIFEST, displayName="呆猫")
 MINI_COUNTS = (4,) * 9 + (8, 8) + (4,) * 6
@@ -70,9 +70,8 @@ def _validate(files, mini):
 
     manifest = json.loads(files["pet.json"].decode("utf-8"), object_pairs_hook=_unique)
     current = MINI_MANIFEST if mini else MANIFEST
-    previous = dict(current, displayName="我呆呆的猫 V0.4")
-    expected = (current, previous) if mini else (current, previous, LEGACY_MANIFEST)
-    if manifest not in expected:
+    expected = [dict(current, displayName=f"我呆呆的猫 V{v}") for v in ALBUM_VERSIONS]
+    if manifest not in expected and (mini or manifest != LEGACY_MANIFEST):
         raise ValueError("pet.json: expected the daimao export")
     if mini and type(manifest["spriteVersionNumber"]) is not int:
         raise ValueError("pet.json: expected an integer sprite version")

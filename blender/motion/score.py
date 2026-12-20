@@ -5,14 +5,15 @@ import json
 import encore
 import interact
 import locomotion
+import motion_study
 import performances
 import repertoire
 import rest
 import result
 import side
 import task
+from timing import FPS, retime
 
-FPS = 30
 SUBSTEPS = 2
 ORDER = (
     "Idle Listen CupEar FoxtailIdle Look Hesitate Rub Wash Peekaboo Hush "
@@ -25,13 +26,6 @@ ORDER = (
 ).split()
 
 
-def retime(clip):
-    """Preserve authored duration to the nearest output frame and hit both join poses exactly."""
-    cues, kind, sample = clip
-    frames = (cues * FPS + 12) // 24
-    return frames, kind, lambda f: sample(f * cues / frames)
-
-
 CLIPS = {}
 for module in (rest, locomotion, task, result, interact, side, encore):
     for name, clip in module.CLIPS.items():
@@ -40,16 +34,17 @@ CLIPS["Groove"] = (32, "loop", locomotion.groove)
 CLIPS["WorkLand"] = (8, "once", lambda f: side.bridge(f, False, 16))
 CLIPS.update(performances.CLIPS)
 CLIPS.update(repertoire.CLIPS)
-MARKS = {**performances.MARKS, **repertoire.MARKS}
+CLIPS.update(motion_study.CLIPS)
+MARKS = {**performances.MARKS, **repertoire.MARKS, **motion_study.MARKS}
 
 
-def manifest():
-    assert set(ORDER) == CLIPS.keys()
+def manifest(library=CLIPS, sequence=ORDER, version="0.6"):
+    assert set(sequence) == library.keys()
     clips = []
-    for name in dict.fromkeys(ORDER):
-        frames, kind, _ = CLIPS[name]
+    for name in dict.fromkeys(sequence):
+        frames, kind, _ = library[name]
         clips.append(dict(name=name, kind=kind, frames=frames, file=f"webm/{name}.webm"))
-    return dict(version="0.5", fps=FPS, clips=clips, sequence=ORDER)
+    return dict(version=version, fps=FPS, clips=clips, sequence=sequence)
 
 
 if __name__ == "__main__":

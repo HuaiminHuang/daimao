@@ -1,20 +1,20 @@
 # 在 ChatGPT 桌面版的 Codex Mini 中使用呆猫
 
-桌面 Mini 的「我呆呆的猫 V0.5」使用 **V3 图集**，包含 16 个视线方向和八方向小跑。同名的[终端 `/pets`](pet.md) 使用 V1 图集。V3、V1 表示客户端格式，两个包独立安装，无需启动 GTK 桌宠或信任 [Hooks](codex.md)。
+桌面 Mini 的「我呆呆的猫 V0.6」使用 **V3 图集**，包含 16 个视线方向和八方向小跑。同名的[终端 `/pets`](pet.md) 使用 V1 图集。V3、V1 表示客户端格式，两个包独立安装，无需启动 GTK 桌宠或信任 [Hooks](codex.md)。
 
 ## 安装和显示
 
 1. 在 Linux 上准备 Python 3.10+、支持 WebP 的 Pillow 和本地素材 `codex/daimao-mini/pet.json`、`codex/daimao-mini/spritesheet.webp`。请确认安装命令和桌面进程使用同一个 `CODEX_HOME`（默认 `~/.codex`）。在仓库根目录执行：
 
    ```sh
-   bin/daimao install mini --assets "/绝对路径/到/v0.5"
+   bin/daimao install mini --assets "/绝对路径/到/v0.6"
    bin/daimao status mini
    ```
 
    `--assets` 指向包含 `codex/` 的目录，省略时按[素材查找顺序](versions.md#选择素材)选择。`status mini` 提示实际登记的名称；`已登记` 表示 `$CODEX_HOME/pets/daimao-mini/` 中的文件与安装记录通过校验，不能确认客户端已加载或选中。
 
 2. 在已登录的客户端打开 **设置 → 迷你界面和智能伙伴 → 我的智能伙伴**。也可用 `codex://settings` 打开设置。
-3. 刷新列表，查看预览，选择与 `status mini` 提示一致的「我呆呆的猫 V0.5」或回退后的「我呆呆的猫 V0.4」。
+3. 刷新列表，查看预览，选择与 `status mini` 提示一致的「我呆呆的猫 V0.6」或对应的旧版名称。
 4. 显示迷你界面（Mini），在实际小窗中确认角色和动作。若列表里找不到新版，先核对 `$CODEX_HOME/pets/daimao-mini/` 的安装状态，再刷新列表。
 
 ### 更新和回退
@@ -36,7 +36,7 @@ V0.4 验收时，已登录的 Linux 客户端可将本地 V1/V2 迁移到账号�
 
 ## 为什么和播放器不同
 
-Mini 用 **192×208** 的格子存一个姿势，换格节奏由客户端决定。V3 的 76 个有效格包含方向变体，无法容纳 V0.5 的 65 段连续动作。提高源帧分辨率或调整 GTK 的 `--size` 都不会改变 Mini 的格子大小。
+Mini 用 **192×208** 的格子存一个姿势，换格节奏由客户端决定。V3 的 76 个有效格包含方向变体，无法容纳 V0.6 的 65 段连续动作。提高源帧分辨率或调整 GTK 的 `--size` 都不会改变 Mini 的格子大小。
 
 **V0.4 实测环境**中，V3 待机四格共 6.6 秒，小跑每格 120 毫秒。Mini 使用 `image-rendering: pixelated`，在 2.5 倍屏幕上，224 CSS 像素宽的画布占 560 个物理像素，单格放大约 2.92 倍。角色轮廓内约 66% 的行、列与前一行、列完全相同。缩小 Mini 可缓解台阶感；同机 Chromium 对照中，112 CSS 像素时重复行比例约 32%。
 
@@ -44,11 +44,11 @@ Mini 用 **192×208** 的格子存一个姿势，换格节奏由客户端决定�
 
 ## 从母版导出
 
-已有 V3 图集可跳过。准备有权使用的 V0.5 母版、与[包内清单](../daimao/albums/v0.5.json)逐字节一致的 `manifest.json` 和 `frames/` 中的采样帧（[render.py](../blender/motion/render.py) 的 `--codex` 选出的帧已足够）。当前打包器校验完整动作清单，只导出 V0.5。请在仓库根目录执行，替换示例中的母版路径：
+已有 V3 图集可跳过。准备有权使用的 V0.6 母版、与[包内清单](../daimao/albums/v0.6.json)逐字节一致的 `manifest.json` 和 `frames/` 中的采样帧（[render.py](../blender/motion/render.py) 的 `--codex` 选出的帧已足够）。当前打包器校验完整动作清单，只导出 V0.6。请在仓库根目录执行，替换示例中的母版路径：
 
 ```sh
-export DAIMAO_ASSETS="/绝对路径/到/v0.5"
-./blender/studio -b "/绝对路径/到/V0.5母版.blend" -t 3 --python-exit-code 1 -P blender/motion/mini_poses.py
+export DAIMAO_ASSETS="/绝对路径/到/v0.6"
+./blender/studio -b "/绝对路径/到/V0.6母版.blend" -t 3 --python-exit-code 1 -P blender/motion/mini_poses.py
 python3 blender/motion/codex_sheet.py --mini
 ```
 
@@ -103,7 +103,7 @@ python3 blender/motion/codex_sheet.py --mini
 
 ## 可选：复现未登录启动测试
 
-[桌面测试](../tests/adapters/test_codex_desktop.py)的 GUI 部分默认跳过。启用后会启动真实的 `/usr/lib/chatgpt/ChatGPT`，通过 `LOCAL_ROOT` 从 `blender/local/v0.5/codex/daimao-mini/` 复制图集，不读取 `DAIMAO_ASSETS`。须事先备齐两个导出文件。需要 `prlimit`、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool`、系统 Python 3 和支持 X11 的 Pillow。在仓库根目录执行：
+[桌面测试](../tests/adapters/test_codex_desktop.py)的 GUI 部分默认跳过。启用后会启动真实的 `/usr/lib/chatgpt/ChatGPT`，通过 `LOCAL_ROOT` 从 `blender/local/v0.6/codex/daimao-mini/` 复制图集，不读取 `DAIMAO_ASSETS`。须事先备齐两个导出文件。需要 `prlimit`、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool`、系统 Python 3 和支持 X11 的 Pillow。在仓库根目录执行：
 
 ```sh
 out=$(mktemp -d) &&

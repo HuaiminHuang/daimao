@@ -22,7 +22,7 @@ class TransitionTest(unittest.TestCase):
     def test_every_tile_can_reach_each_task_without_stalling_or_leaving_the_sheet(self):
         from daimao.dsh_sheet import timeline
 
-        for version, count in (("0.4", 832), ("0.5", 920)):
+        for version, count in (("0.4", 832), ("0.5", 920), ("0.6", 920)):
             with self.subTest(version=version):
                 self.check_routes(timeline(version), count)
 
@@ -134,6 +134,13 @@ class DshSheet(unittest.TestCase):
             self.assertEqual(sheet.getchannel("A").getpixel((3008, 4446)), 255)
             self.assertIsNone(sheet.crop((3072, 4368, 4096, 4524)).getbbox())
         self.assertEqual(dsh_sheet.read(current), new.read_bytes())
+        self.assertEqual(dsh_sheet.read_versioned(current)[1], "0.6")
+        from daimao.release import CURRENT_MANIFEST
+
+        (current / "manifest.json").write_bytes(CURRENT_MANIFEST.with_name("v0.5.json").read_bytes())
+        self.assertEqual(dsh_sheet.read_versioned(current)[1], "0.5")
+        (current / "manifest.json").unlink()
+        self.assertEqual(dsh_sheet.read_versioned(current)[1], "0.5")
 
     def test_keep_original_order_all_the_way_through_the_last_tile(self):
         # A constant camera crop must preserve the jump and all transition frames.

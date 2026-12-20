@@ -82,15 +82,15 @@ def atlas(root: Path):
     return path
 
 
-def album(root: Path, *, current=False):
+def album(root: Path, *, current=False, manifest=None):
     root.mkdir(parents=True, exist_ok=True)
     entries = []
     data = {"fps": 30, "clips": entries}
     lengths = LENGTHS
-    if current:
+    if current or manifest:
         from daimao.release import CURRENT_MANIFEST
 
-        data = json.loads(CURRENT_MANIFEST.read_bytes())
+        data = json.loads((manifest or CURRENT_MANIFEST).read_bytes())
         lengths = {row["name"]: row["frames"] for row in data["clips"]}
     for i, (clip, count) in enumerate(lengths.items()):
         entries.append({"name": clip, "frames": count})

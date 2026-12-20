@@ -25,15 +25,15 @@ class ManifestTest(unittest.TestCase):
     def test_cli_rejects_wrong_release_or_incomplete_manifest_before_reading_frames(self):
         script = MOTION / "dsh_pack.py"
         albums = script.parents[2] / "daimao/albums"
-        current = json.loads((albums / "v0.5.json").read_text())
-        short = json.loads((albums / "v0.5.json").read_text())
+        current = json.loads((albums / "v0.6.json").read_text())
+        short = json.loads((albums / "v0.6.json").read_text())
         next(row for row in short["clips"] if row["name"] == "Groove")["frames"] = 31
         missing = {**current, "clips": [r for r in current["clips"] if r["name"] != "WorkLand"]}
-        no_kind = json.loads((albums / "v0.5.json").read_text())
+        no_kind = json.loads((albums / "v0.6.json").read_text())
         del next(row for row in no_kind["clips"] if row["name"] == "Working")["kind"]
         old = json.loads((albums / "v0.4.json").read_text())
         for data, message in ((short, "invalid clip: Groove"), (missing, "incomplete clip list"),
-                              (no_kind, "invalid clip: Working"), (old, "v0.5"), (current, "0001.png")):
+                              (no_kind, "invalid clip: Working"), (old, "v0.6"), (current, "0001.png")):
             with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 (root / "manifest.json").write_text(json.dumps(data))

@@ -11,13 +11,13 @@ if __name__ == "__main__":
 
 # model.rs: with_default_animations, idle_animation. Numbers here are PNG
 # numbers (motion time f + 1). Each row's final pose has a longer exposure.
-WALK = (5, 9, 12, 16, 20, 24, 27, 1)
+WALK = (3, 6, 8, 11, 13, 16, 18, 1)
 ROWS = (
     # state, source, original length, samples
     # Even the shortest idle exposure is 660 ms: avoid a sustained blink.
     ("idle", "Idle", 150, (1, 31, 56, 72, 96, 126)),
-    ("running-right", "SideRun", 30, WALK),
-    ("running-left", "SideRun", 30, WALK),
+    ("running-right", "SideRun", 20, WALK),
+    ("running-left", "SideRun", 20, WALK),
     ("waving", "Wave", 55, (17, 24, 30, 45)),
     ("jumping", "Done", 60, (10, 17, 22, 31, 49)),
     # Rock between the droop and the upward glance; never replay the shock.
@@ -79,13 +79,16 @@ def _tile(frame):
 def export(root, *, mini=False):
     from PIL import Image, ImageOps
 
-    from daimao.assets import Album
     from daimao.contracts.codex import MANIFEST, MINI_MANIFEST
-    from daimao.release import SERIES
+    from daimao.release import parse_album
 
-    render_plan(json.loads((root / "manifest.json").read_text(encoding="utf8")))
-    if "v" + Album(root).version != SERIES:
-        raise ValueError(f"{root}/manifest.json: export requires {SERIES} artwork")
+    path = root / "manifest.json"
+    text = path.read_text(encoding="utf8")
+    try:
+        parse_album(text, for_export=True)
+        render_plan(json.loads(text))
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
 
     manifest = MINI_MANIFEST if mini else MANIFEST
     rows = MINI_ROWS if mini else [(name, numbers) for _, name, _, numbers in ROWS]
