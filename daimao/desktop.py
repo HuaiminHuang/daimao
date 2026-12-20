@@ -16,7 +16,7 @@ from .appearance import mat, tinted_png
 from .assets import SIZES, Album, data_home
 from .listener import Listener
 from .motion import SHOWS, Director
-from .state import CodexSessions, Tracker
+from .state import CodexSessions, tracker_for
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -146,7 +146,7 @@ class Images:
 class Companion:
     def __init__(self, album: Album, source="standalone", size=240, app=None):
         self.images = Images(album)
-        self.tracker: Tracker | CodexSessions = Tracker()
+        self.tracker = tracker_for("standalone")
         self._link = self._link_press = None
         self.director = Director(album.lengths, monotonic())
         self.preferences = prefs = preferences.load(album.lengths)
@@ -260,7 +260,7 @@ class Companion:
             # No callback queued by the previous binding can be replayed.
             self.listener.discard()
         self.source = source
-        self.tracker = CodexSessions() if source == "codex" else Tracker(source)
+        self.tracker = tracker_for(source)
         self._link = self._link_press = None
         self.view = self.tracker.view(monotonic())
         self.director.rebind(monotonic())
@@ -319,7 +319,10 @@ class Companion:
         if self.listener:
             for packet in self.listener.drain():
                 self.tracker.feed(packet, now)
-        self.view = self.tracker.view(now)
+        view = self.tracker.view(now)
+        if view != self.view:
+            self._notice_until = 0.0
+        self.view = view
 
     def _poll_if_paused(self):
         now = monotonic()
@@ -335,7 +338,7 @@ class Companion:
                 self.play("Caught")
             self._hover = 0.0
         label = f"{SOURCES[self.source]} · {self.view.label}" if self.view.label else ""
-        self._link = self.tracker.link if isinstance(self.tracker, CodexSessions) else None
+        self._link = self.view.link
         if self._link and self.view.state != "stopping":
             label = self.view.label
         self.label = self._notice if now < self._notice_until else label

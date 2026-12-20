@@ -84,8 +84,36 @@ class PanelTest(unittest.TestCase):
             self.assertFalse(p.sessions.get_children())
             self.assertEqual(launch.call_count, 1)
 
-    def test_three_codex_rows_fit_without_scrolling(self):
+    def test_failed_open_yields_to_new_stop_and_permission(self):
         from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import A, B, packet
+
+        pet = self.pet
+        pet.bind("codex")
+        for data in (packet(A), packet(B), packet(B, "stopping")):
+            pet.tracker.feed(data, time.monotonic())
+        pet.refresh()
+        with patch.object(Gtk, "show_uri_on_window", return_value=False):
+            pet.open_thread(pet.tracker, 2)
+        pet.refresh()
+        self.assertIn("无法打开", pet.label)
+        pet.tracker.feed(packet(A, "permission"), time.monotonic())
+        pet.refresh()
+        self.assertIn("确认", pet.label)
+        self.assertIn("#2", pet.label)
+        self.assertEqual(pet._link, 2)
+
+    def wait_for(self, ready):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+
+        end = time.monotonic() + 2
+        while not ready():
+            if time.monotonic() >= end:
+                self.fail("panel did not update")
+            Gtk.main_iteration_do(False)
+            time.sleep(0.005)
+
+    def test_three_codex_rows_fit_without_scrolling(self):
         from test_sessions import A, B, C, packet
 
         p, pet = self.panel, self.pet
@@ -94,15 +122,11 @@ class PanelTest(unittest.TestCase):
             pet.tracker.feed(data, time.monotonic())
         pet.refresh()
         p._sync()
-        end = time.monotonic() + 0.4
-        while time.monotonic() < end:
-            Gtk.main_iteration_do(False)
-            time.sleep(0.005)
+        self.wait_for(lambda: p.sessions.get_children()[-1].get_allocated_height() > 1)
         view = p.sessions.get_parent()
         self.assertGreaterEqual(view.get_allocated_height(), p.sessions.get_allocated_height())
 
     def test_preview_is_local_to_the_panel_and_can_be_hidden(self):
-        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
         from test_sessions import A, B, packet
         from test_thread_index import create_index
 
@@ -123,15 +147,12 @@ class PanelTest(unittest.TestCase):
             def text():
                 return [button.get_accessible().get_name() for button in p.sessions.get_children()]
 
-            end = time.monotonic() + 2
-            while time.monotonic() < end and "检查报表" not in str(text()):
-                Gtk.main_iteration_do(False)
-                time.sleep(.005)
+            self.wait_for(lambda: "检查报表" in str(text()))
             self.assertEqual(len(text()), 2)
             first = next(line for line in text() if "#1" in line)
             self.assertIn("检查报表", first)
             self.assertIn("核对今天的合计", first)
-            self.assertNotIn("检查报表", pet.label + repr(pet.tracker.rows))
+            self.assertNotIn("检查报表", pet.label + repr(pet.view.rows))
             self.assertNotIn("核对今天的合计", str(pet.view))
             p.preview.set_active(False)
             self.assertNotIn("检查报表", str(text()))
@@ -139,7 +160,6 @@ class PanelTest(unittest.TestCase):
             self.assertEqual(len(text()), 2)
 
     def test_hidden_panel_drops_text_and_ignores_late_lookups(self):
-        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
         from test_sessions import A, packet
         from test_thread_index import create_index
 
@@ -149,14 +169,8 @@ class PanelTest(unittest.TestCase):
             p.source.set_active_id("codex")
             self.pet.tracker.feed(packet(A), time.monotonic())
             p.preview.set_active(True)
-            end = time.monotonic() + 2
-            while time.monotonic() < end:
-                Gtk.main_iteration_do(False)
-                time.sleep(0.005)
-                if "检查报表" in p.sessions.get_children()[0].get_accessible().get_name():
-                    break
-            else:
-                self.fail("no title in visible panel")
+            self.wait_for(lambda: any("检查报表" in b.get_accessible().get_name()
+                                      for b in p.sessions.get_children()))
             p.hide()
             p._sync()
             self.assertNotIn("检查报表", p.sessions.get_children()[0].get_accessible().get_name())
@@ -167,7 +181,6 @@ class PanelTest(unittest.TestCase):
             self.assertFalse(p.sessions.get_children())
 
     def test_recent_sessions_scroll_without_pushing_settings_off_screen(self):
-        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
         from test_sessions import packet
 
         p = self.panel
@@ -177,10 +190,7 @@ class PanelTest(unittest.TestCase):
             self.pet.tracker.feed(packet(str(n), "stopping"), time.monotonic())
         self.pet.refresh()
         p._sync()
-        end = time.monotonic() + 0.4
-        while time.monotonic() < end:
-            Gtk.main_iteration_do(False)
-            time.sleep(0.005)
+        self.wait_for(lambda: p.sessions.get_children()[-1].get_allocated_height() > 1)
         self.assertLess(p.thread_scroll.get_allocated_height(), p.get_allocated_height() // 2)
         self.assertGreater(p.thread_scroll.get_vadjustment().get_upper(),
                            p.thread_scroll.get_vadjustment().get_page_size())

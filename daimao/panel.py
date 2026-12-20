@@ -303,11 +303,11 @@ class Panel(Gtk.Window):
         if not self.syncing:
             self.pet.resize(int(widget.get_active_id()))
 
-    def _sync_previews(self, tracker):
+    def _sync_previews(self, view):
         visible = self.get_mapped() and not (self.get_window().get_state() & Gdk.WindowState.ICONIFIED)
         ids = {}
-        if visible and self.preview.get_active() and isinstance(tracker, CodexSessions):
-            ids = tracker.thread_ids()
+        if visible and self.preview.get_active():
+            ids = view.thread_ids()
         if ids != self._ids:
             if self._pending:
                 self._pending.cancel()
@@ -325,8 +325,8 @@ class Panel(Gtk.Window):
 
     def _sync_threads(self):
         tracker = self.pet.tracker
-        rows = tracker.rows if isinstance(tracker, CodexSessions) else ()
-        self._sync_previews(tracker)
+        rows = self.pet.view.rows
+        self._sync_previews(self.pet.view)
         if self._shown == (tracker, rows, self._details):
             return
         self._shown = (tracker, rows, self._details)
