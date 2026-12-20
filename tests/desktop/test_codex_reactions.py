@@ -11,6 +11,7 @@ from daimao import preferences
 from daimao.motion import Director
 from daimao.reactions import Rule, wording
 from daimao.state import CodexSessions
+from tests.desktop.fixtures import A, B, C, packet
 
 LENGTHS = dict(Idle=150, Wave=3, Pet=4, Dance=120, WorkIn=8, Working=32, WorkOut=8,
                WorkLand=8, Groove=32, ThinkingIn=2, Thinking=20, ThinkingOut=2)
@@ -23,9 +24,7 @@ class CodexPlayback(unittest.TestCase):
         self.tick = 0
 
     def send(self, event, number=1, **fields):
-        session = f"01900000-0000-7000-8000-{number:012d}"
-        packet = dict(source="codex", session=session, turn="one", event=event) | fields
-        self.sessions.feed(packet, self.tick / 30)
+        self.sessions.feed(packet((A, B, C)[number - 1], event, **fields), self.tick / 30)
 
     def play(self, count):
         frames = []
@@ -89,6 +88,40 @@ class CodexPlayback(unittest.TestCase):
         self.play(1)
         self.send("thinking", id="retry")
         self.assertNotIn("Pet", self.play(30))
+
+    def test_same_hint_does_not_play_twice_when_another_session_takes_over(self):
+        self.director.set_reactions({"permission": Rule("fixed", ("Wave",)), "thinking": Rule("quiet")})
+        self.send("start")
+        self.send("permission")
+        self.assertEqual(self.play(4), ["Wave"] * 3 + ["Idle"])
+        self.send("start", 2)
+        self.play(2)
+        self.send("stopping", 2)
+        self.assertNotIn("Wave", self.play(15))
+        # A fresh hint in the same turn should still play.
+        self.send("thinking")
+        self.play(1)
+        self.send("permission")
+        self.assertIn("Wave", self.play(15))
+
+    def test_editing_another_state_does_not_restart_a_sequence(self):
+        rule = Rule("sequence", ("Wave", "Pet"))
+        self.director.set_reactions({"thinking": rule})
+        self.send("start")
+        self.assertEqual(self.play(3), ["Wave"] * 3)
+        self.director.set_reactions({"thinking": rule, "working": Rule("quiet")})
+        self.assertEqual(self.play(4), ["Pet"] * 4)
+
+    def test_temporary_hint_explains_wait_only_until_its_action_starts(self):
+        self.director.set_reactions({"permission": Rule("fixed", ("Wave",))})
+        self.director.request("Pet")
+        self.play(1)
+        self.send("start")
+        self.send("permission")
+        self.assertEqual(self.play(3), ["Pet"] * 3)
+        self.assertEqual(self.director.transition, "cut")
+        self.assertEqual(self.play(1), ["Wave"])
+        self.assertIsNone(self.director.transition)
 
 
 class CodexSettings(unittest.TestCase):

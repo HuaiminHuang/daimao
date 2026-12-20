@@ -8,8 +8,8 @@ from gi.repository import GLib, Gtk  # pyright: ignore[reportMissingImports, rep
 
 from .motion import SHOWS, Director
 from .panel_widgets import caption, combo, label, line
-from .reactions import MAX_TEXT, MODES, STATES, Rule, candidates, decode_rules, wording
-from .state import SessionRow, View, codex_label
+from .reactions import CHOICE_COUNTS, MAX_TEXT, MODES, STATES, Rule, candidates, decode_rules, wording
+from .state import CodexSessions
 
 
 def roles(view, transition):
@@ -25,21 +25,24 @@ def roles(view, transition):
     return "   ·   ".join(parts)
 
 
-def _example(state, example, elapsed):
-    if example == "mixed":
-        if elapsed < 2.5:
-            rows = (SessionRow(1, "可能需要确认", True, 0, None),
-                    SessionRow(2, "正在执行", True, 0, None),
-                    SessionRow(3, "已收尾", False, 0, None))
-            return View("permission", codex_label("permission", 2, 3), 1, True,
-                        "working", rows, 3, (2, 2), 1, 2)
-        state = "working"
-    elif example == "short":
-        state = "working" if elapsed < 0.12 else "thinking"
-    elif state not in ("thinking", "working") and elapsed >= (5 if state == "permission" else 2.5):
-        return View("idle", "", 1, True)
-    link = 1 if state == "stopping" else None
-    return View(state, codex_label(state, 1, link), 1, True, link=link, hint=1)
+def _example(state, example):
+    """Use the real projection and deadlines, with no listener or local index."""
+    sessions = CodexSessions()
+    states = {"mixed": ("permission", "working", "stopping"), "short": ("working",)}
+    for n, status in enumerate(states.get(example, (state,)), 1):
+        base = dict(source="codex", session=f"00000000-0000-4000-8000-{n:012d}", turn="preview")
+        sessions.feed(dict(base, event="start"), 0)
+        if status == "working":
+            sessions.feed(dict(base, event="tool_start", id="tool"), 0)
+            if example == "short":
+                initial = sessions.view(0)
+                sessions.feed(dict(base, event="tool_end", id="tool"), 0.12)
+                return lambda elapsed: initial if elapsed < 0.12 else sessions.view(elapsed)
+        elif status == "request_failed":
+            sessions.feed(dict(base, event="step_failed", id="1:example"), 0)
+        elif status != "thinking":
+            sessions.feed(dict(base, event=status), 0)
+    return sessions.view
 
 
 class ReactionEditor(Gtk.Box):
@@ -96,7 +99,7 @@ class ReactionEditor(Gtk.Box):
 
     def _layout(self, *_):
         mode = self.mode.get_active_id()
-        count = {"default": 0, "quiet": 0, "fixed": 1}.get(mode, 3)
+        count = max(CHOICE_COUNTS[mode])
         for i, row in enumerate(self.rows):
             row.set_visible(i < count)
             for child in row.get_children():
@@ -154,12 +157,12 @@ class ReactionEditor(Gtk.Box):
             return
         player = Director(self.pet.director.lengths, 0)
         player.set_reactions(rules)
-        state, example = self.state.get_active_id(), self.example.get_active_id()
+        sample = _example(self.state.get_active_id(), self.example.get_active_id())
         start = monotonic()
 
         def advance():
             elapsed = monotonic() - start
-            view = _example(state, example, elapsed)
+            view = sample(elapsed)
             frame = player.advance(view, elapsed)
             self.sample.set_text(f"预览 · {wording(view, rules) or '空闲'}\n正在播放：{caption(frame.clip)}")
             try:

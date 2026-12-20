@@ -337,6 +337,7 @@ class Companion:
         now = monotonic()
         if now - self._last_read >= 0.1:
             self._read_events(now)
+            self.director.observe_paused(self.view, now)
         return True
 
     def refresh(self):

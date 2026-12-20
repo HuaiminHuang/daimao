@@ -11,6 +11,7 @@ STATES = {key: LABELS[key] for key in (
 )}
 MODES = {"default": "原有动作", "quiet": "仅提示", "fixed": "固定", "sequence": "依次轮换", "random": "随机"}
 MAX_TEXT = 12
+CHOICE_COUNTS = {"default": (0,), "quiet": (0,), "fixed": (1,), "sequence": (2, 3), "random": (2, 3)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +40,7 @@ def decode_rules(raw, shows) -> dict[str, Rule]:
             continue
         if not isinstance(text, str) or len(text) > MAX_TEXT or not text.isprintable() or "#" in text or "↗" in text:
             continue
-        sizes = {"default": (0,), "quiet": (0,), "fixed": (1,)}.get(mode, (2, 3))
+        sizes = CHOICE_COUNTS[mode]
         if len(names) not in sizes or any(n not in available for n in names) or len(set(names)) != len(names):
             continue
         rule = Rule(mode, tuple(names), text.strip())
@@ -58,18 +59,23 @@ def wording(view: View, rules: dict[str, Rule]) -> str:
 class Reactions:
     """Select on a safe cut, never on a display refresh or an abandoned goal."""
 
-    def __init__(self, rules):
-        self.rules = rules
+    def __init__(self):
+        self.rules = {}
         self._last = {}
-        self._current = None
-        self._played = False
+        self._played = {}
         self._pending = None
+
+    def configure(self, rules):
+        # Editing a different state (or just the text) must not restart a sequence.
+        for state, rule in self.rules.items():
+            new = rules.get(state)
+            if not new or (new.mode, new.shows) != (rule.mode, rule.shows):
+                self._last.pop(state, None)
+                self._played = {n: key for n, key in self._played.items() if key[0] != state}
+        self.rules = rules
 
     def goal(self, view, default, dragging):
         state = view.activity or view.state
-        episode = state, view.actor or view.hint, view.worker or view.serial
-        if episode != self._current:
-            self._current, self._played = episode, False
         self._pending = None
         rule = self.rules.get(state)
         if dragging or not rule or rule.mode == "default":
@@ -77,15 +83,31 @@ class Reactions:
         if state == "working" and default != "Working":
             # Keep the original short-tool delay and handoff semantics.
             return default
-        if rule.mode == "quiet" or (self._played and state not in ("thinking", "working")):
+        if rule.mode == "quiet":
             return "Idle"
-        self._pending = state
+        # Temporary hints can be masked by another session's activity and
+        # reappear unchanged. Remember only the latest one per live session.
+        episode = None
+        if state not in ("thinking", "working"):
+            changed = {row.number: row.changed for row in view.rows}
+            episode = state, view.serial, changed.get(view.hint)
+            if self._played.get(view.hint) == episode:
+                return "Idle"
+            self._played = {n: key for n, key in self._played.items() if n in changed}
+        self._pending = state, view.hint, episode
         return rule.shows[0]
 
+    @property
+    def awaiting_hint(self):
+        return self._pending is not None and self._pending[2] is not None
+
     def start(self, default):
-        state = self._pending
-        if state is None:
+        if self._pending is None:
             return default
+        state, hint, episode = self._pending
+        self._pending = None
+        if episode is not None:
+            self._played[hint] = episode
         rule = self.rules[state]
         last = self._last.get(state)
         if rule.mode == "random":
@@ -95,7 +117,6 @@ class Reactions:
         else:
             name = rule.shows[0]
         self._last[state] = name
-        self._played = True
         return name
 
     def matches(self, state, goal, clip, entrance):

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from daimao.assets import Album
 from daimao.preferences import load
+from tests.desktop.fixtures import A, B, C, packet
 from tests.fixtures_daimao import album
 
 
@@ -31,10 +32,24 @@ class CodexPanel(unittest.TestCase):
         self.panel = self.pet.open_panel()
 
     def send(self, number, event, **fields):
-        packet = dict(source="codex", session=f"01900000-0000-7000-8000-{number:012d}",
-                      turn="one", event=event) | fields
-        self.pet.tracker.feed(packet, monotonic())
+        self.pet.tracker.feed(packet((A, B, C)[number - 1], event, **fields), monotonic())
         self.pet.refresh()
+
+    def test_hidden_task_does_not_count_as_idle_when_frame_clock_resumes(self):
+        pet = self.pet
+        pet.window.hide()
+        start = monotonic()
+        with patch("daimao.motion.uniform", min):
+            pet.director.reset(start)
+        for second, signal in [(20, packet(A)), (60, packet(A, "stopping")), (63, None)]:
+            if signal:
+                pet.tracker.feed(signal, start + second)
+            with patch("daimao.desktop.monotonic", return_value=start + second):
+                pet._poll_if_paused()
+        self.assertEqual(pet.view.state, "idle")
+        clips = [pet.director.advance(pet.view, start + 63 + i / 30).clip for i in range(230)]
+        self.assertEqual(set(clips[:149]), {"Idle"})
+        self.assertTrue(any(clip != "Idle" for clip in clips[149:]))
 
     def test_edit_preview_save_undo_and_restore(self):
         p = self.panel.editor
@@ -58,6 +73,37 @@ class CodexPanel(unittest.TestCase):
         p.restore.clicked()
         self.assertEqual(load(self.album.lengths).reactions, {})
         self.assertIn("处理中", self.pet.label)
+
+    def test_preview_obeys_permission_and_stop_deadlines_and_stops_when_hidden(self):
+        self.pet.open_panel("settings")
+        editor = self.panel.editor
+        editor.state.set_active_id("permission")
+        with patch("daimao.reaction_editor.monotonic", return_value=100) as clock:
+            from gi.repository import GLib  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+
+            def advance(seconds):
+                clock.return_value = 100 + seconds
+                source = GLib.MainContext.default().find_source_by_id(editor.timer)
+                source.set_ready_time(0)
+                for _ in range(30):
+                    GLib.MainContext.default().iteration(False)
+                    if source.get_ready_time() > 0:
+                        break
+                self.assertGreater(source.get_ready_time(), 0)
+                return editor.sample.get_text()
+
+            editor.preview.clicked()
+            self.assertIn("处理中", advance(5.1))
+            editor.example.set_active_id("mixed")
+            clock.return_value = 100
+            editor.preview.clicked()
+            self.assertIn("收尾", editor.sample.get_text())
+            middle = advance(3)
+            self.assertIn("可能需要确认", middle)
+            self.assertNotIn("收尾", middle)
+            self.assertIn("正在执行", advance(5.1))
+            self.pet.open_panel("actions")
+            self.assertIsNone(editor.timer)
 
     def test_tasks_from_other_sources_are_unchanged(self):
         p = self.panel.editor

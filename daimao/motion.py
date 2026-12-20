@@ -168,7 +168,7 @@ class Director:
 
     def rebind(self, now):
         """Forget the previous assistant, preserving the pose already on screen."""
-        self.set_reactions({})
+        self._reactions = Reactions()
         self.transition = None
         self._manual = None
         # Finish the current side shot, then take SideOut at its next splice.
@@ -184,7 +184,7 @@ class Director:
         self._draw.restart(now if self.mode == "random" and self._clip == "Idle" else None)
 
     def set_reactions(self, rules):
-        self._reactions = Reactions(rules)
+        self._reactions.configure(rules)
 
     def set_routine(self, mode, show=None, interval=30):
         validate_routine(self.shows, mode, show, interval)
@@ -307,6 +307,11 @@ class Director:
             self._draw.complete(clip)
             self._neutral(goal, view)
 
+    def observe_paused(self, view: View, now: float):
+        """A whole task may pass between two paints of the same idle pose."""
+        if view.state != "idle":
+            self._draw.update(now, False)
+
     def advance(self, view: View, now: float) -> Frame:
         elapsed = max(0.0, now - self._clock)
         self._clock = now
@@ -334,4 +339,6 @@ class Director:
                 self.transition = "delay"
             elif not self._reactions.matches(activity, goal, self._clip, entry(goal)):
                 self.transition = "cut"
+        elif self._reactions.awaiting_hint:
+            self.transition = "cut"
         return Frame(self._clip, self._index + 1)
