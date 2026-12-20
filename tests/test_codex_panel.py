@@ -73,6 +73,21 @@ class CodexPanel(unittest.TestCase):
         self.send(1, "start")
         self.assertIn("想一想", self.pet.label)
 
+    def test_bounce_toggle_is_live_and_preserves_codex_settings_and_turn(self):
+        self.pet.open_panel("settings")
+        self.send(1, "start")
+        editor = self.panel.editor
+        editor.text.set_text("想一想")
+        editor.save.clicked()
+        self.assertFalse(self.panel.bounce.get_active())
+        tracker = self.pet.tracker
+        for enabled in (True, False):
+            self.panel.bounce.set_active(enabled)
+            self.assertIs(self.pet.preferences.bounce, enabled)
+            self.assertIs(self.pet.tracker, tracker)
+            self.assertIn("想一想", self.pet.label)
+            self.assertEqual(load(self.album.lengths), self.pet.preferences)
+
     def test_overlap_is_explained_and_rehearsal_never_rebinds(self):
         for number in (1, 2, 3):
             self.send(number, "start")

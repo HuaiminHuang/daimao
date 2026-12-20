@@ -20,6 +20,7 @@ class Preferences:
     show: str | None = None
     interval: int = 30
     codex_preview: bool = False
+    bounce: bool = False
     reactions: dict[str, Rule] = field(default_factory=dict)
 
 
@@ -51,7 +52,9 @@ def load(lengths):
             shows = available_shows(lengths)
             data["reactions"] = decode_rules(data.get("reactions"), shows)
             prefs = Preferences(**data)
-        if prefs.skin not in SKINS or prefs.scene not in SCENES or type(prefs.codex_preview) is not bool:
+        if prefs.skin not in SKINS or prefs.scene not in SCENES:
+            return Preferences()
+        if type(prefs.codex_preview) is not bool or type(prefs.bounce) is not bool:
             return Preferences()
         validate_routine(SHOWS, prefs.mode, prefs.show, prefs.interval)
         if prefs.show and prefs.show not in shows:
@@ -71,11 +74,10 @@ def save(prefs):
         tmp = Path(output.name)
         try:
             data = asdict(prefs)
-            if not prefs.reactions:
-                del data["reactions"]
-            if not prefs.codex_preview:
-                # Earlier releases reject unknown keys.
-                del data["codex_preview"]
+            # Earlier releases reject unknown keys.
+            for key in ("codex_preview", "bounce", "reactions"):
+                if not data[key]:
+                    del data[key]
             json.dump(data, output)
             output.flush()
             os.fsync(output.fileno())

@@ -14,6 +14,7 @@ from PIL import Image
 from . import preferences
 from .appearance import mat, tinted_png
 from .assets import SIZES, Album, data_home
+from .bounce import Flick
 from .listener import Listener
 from .motion import SHOWS, Director
 from .reactions import wording
@@ -32,8 +33,9 @@ except ImportError:
 # PyGObject resolves namespaces at runtime via GObject introspection.
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo  # noqa: E402  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
+from .desktop_stage import LABEL, Stage  # noqa: E402
+
 SOURCES = {"standalone": "独立陪伴", "codex": "Codex", "dsh": "DSH"}
-LABEL = 38
 CACHE_LIMIT = 96 * 1024 * 1024
 
 
@@ -162,7 +164,6 @@ class Companion:
         self.view = self.tracker.view(monotonic())
         self.label = ""
         self.frame = None
-        self.image = None
         self._rendered = None
         self._badge_key = None
         self._caption = None
@@ -170,11 +171,12 @@ class Companion:
         self._notice_until = 0.0
         self._hover = None
         self._press = None
+        self._flick = None
         self._popup = None
         self._closed = False
         self.failed = False
-        self.size = size
         self.window = w = Gtk.Window(title="呆猫 · Daimao")
+        self.stage = Stage(w, size, prefs.bounce)
         if app:
             w.set_application(app)
         visual = w.get_screen().get_rgba_visual()
@@ -190,14 +192,13 @@ class Companion:
         w.set_accept_focus(False)
         w.set_focus_on_map(False)
         w.set_type_hint(Gdk.WindowTypeHint.UTILITY)
-        w.set_size_request(self.width, size + LABEL)
         w.add_events(
             Gdk.EventMask.BUTTON_PRESS_MASK
             | Gdk.EventMask.BUTTON_RELEASE_MASK
             | Gdk.EventMask.POINTER_MOTION_MASK
             | Gdk.EventMask.LEAVE_NOTIFY_MASK
         )
-        w.connect("draw", self._draw)
+        w.connect("draw", self.stage.draw)
         w.connect("button-press-event", self._button)
         w.connect("motion-notify-event", self._motion)
         w.connect("button-release-event", self._release)
@@ -206,7 +207,8 @@ class Companion:
         display = w.get_display()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         area = monitor.get_workarea()
-        w.move(area.x + area.width - self.width - 24, area.y + area.height - size - LABEL - 18)
+        self.stage.move(area.x + area.width - self.width // 2 - 24,
+                        area.y + area.height - size - LABEL + self.foot - 18)
         try:
             self.bind(source)
             w.realize()
@@ -220,30 +222,23 @@ class Companion:
             raise
 
     @property
+    def size(self):
+        return self.stage.size
+
+    @property
     def width(self):
-        return max(240, self.size)
+        return self.stage.width
 
     @property
     def foot(self):
-        return LABEL + round(0.928 * self.size)
+        return self.stage.foot
 
     def anchor(self):
-        x, y = self.window.get_position()
-        return x + self.width // 2, y + self.foot
-
-    def _move(self, x, y):
-        display = self.window.get_display()
-        area = display.get_monitor_at_point(int(x + self.width / 2), int(y + self.foot)).get_workarea()
-        x = min(max(x, area.x), area.x + area.width - self.width)
-        y = min(max(y, area.y), area.y + area.height - self.size - LABEL)
-        self.window.move(round(x), round(y))
+        return self.stage.anchor()
 
     def resize(self, size):
-        x, y = self.anchor()
-        self.size = size
-        self.window.set_size_request(self.width, size + LABEL)
-        self.window.resize(self.width, size + LABEL)
-        self._move(x - self.width // 2, y - self.foot)
+        self._flick = None
+        self.stage.resize(size)
         self.refresh()
 
     def bind(self, source):
@@ -308,6 +303,9 @@ class Companion:
             self.director.set_routine(prefs.mode, prefs.show, prefs.interval)
         if "reactions" in changes and self.source == "codex":
             self.director.set_reactions(prefs.reactions)
+        if prefs.bounce != self.preferences.bounce:
+            self._flick = None
+            self.stage.enable(prefs.bounce)
         self.preferences = prefs
         self.images.set_skin(prefs.skin)
         self.refresh()
@@ -344,6 +342,7 @@ class Companion:
     def refresh(self):
         now = monotonic()
         self._read_events(now)
+        layout = self.stage.advance(now, self._link_press and self._link_press == self.view.link)
         if self._hover and now >= self._hover:
             if self.frame and self.frame.clip == "Idle" and not self._popup and not self._press:
                 self.play("Caught")
@@ -357,52 +356,24 @@ class Companion:
             self._link = None
         self.frame = self.director.advance(self.view, now)
         scale = self.window.get_scale_factor()
-        key = self.frame, self.size, scale, self.label, self.preferences
+        badge_key = self.label, self.view.state, self.width, scale
+        key = self.frame, self.size, badge_key, self._link, self.preferences, layout
         if self._rendered == key:
             return
-        self.image, region = self.images.get(self.frame, self.size, scale)
+        body = self.images.get(self.frame, self.size, scale)
         mat_key = self.preferences.scene, self.size, scale
         if self._mat_key != mat_key:
             self._mat = mat(*mat_key) if self.preferences.scene != "none" else None
             self._mat_key = mat_key
-        badge_key = self.label, self.view.state, self.width, scale
         if badge_key != self._badge_key:
             self._caption = _badge(*badge_key) if self.label else None
             self._badge_key = badge_key
-        window = self.window.get_window()
-        if window:
-            shape = region.copy()
-            shape.translate((self.width - self.size) // 2, LABEL)
-            if self._link and self._caption:
-                shape.union(self._caption[1])
-            window.input_shape_combine_region(shape, 0, 0)
-            if not self.window.get_screen().is_composited():
-                # Xvfb and legacy X servers need a binary visual cutout too.
-                if self._mat:
-                    floor = self._mat[1].copy()
-                    floor.translate((self.width - self.size) // 2, LABEL)
-                    shape.union(floor)
-                if self._caption:
-                    shape.union(self._caption[1])
-                window.shape_combine_region(shape, 0, 0)
+        self.stage.compose(body, self._mat, self._caption, self._link, scale, layout)
         self._rendered = key
-        self.window.queue_draw()
 
-    def _draw(self, widget, ctx):
-        ctx.set_operator(cairo.OPERATOR_SOURCE)
-        ctx.set_source_rgba(0, 0, 0, 0)
-        ctx.paint()
-        ctx.set_operator(cairo.OPERATOR_OVER)
-        if self._mat:
-            ctx.set_source_surface(self._mat[0], (self.width - self.size) // 2, LABEL)
-            ctx.paint()
-        if self.image:
-            ctx.set_source_surface(self.image, (self.width - self.size) // 2, LABEL)
-            ctx.paint()
-        if self._caption:
-            ctx.set_source_surface(self._caption[0])
-            ctx.paint()
-        return True
+    def _on_link(self, event):
+        return (self._link and self._caption
+                and self._caption[1].contains_point(int(event.x), int(event.y) - self.stage.caption_y))
 
     def _button(self, widget, event):
         if event.type != Gdk.EventType.BUTTON_PRESS:
@@ -410,34 +381,44 @@ class Companion:
         self._hover = 0.0
         if event.button == 3:
             self._menu(event)
-        elif event.button == 1 and event.y < LABEL:
+        elif event.button == 1 and self._on_link(event):
             self._link_press = self._link
         elif event.button == 1:
-            self._press = (event.x_root, event.y_root, *self.window.get_position())
+            self._press = (event.x_root, event.y_root, *self.stage.grab())
+            if self.preferences.bounce:
+                self._flick = Flick(event.x_root, event.y_root, event.time)
         return True
 
     def _motion(self, widget, event):
         if self._press:
             px, py, x, y = self._press
             dx, dy = event.x_root - px, event.y_root - py
+            if self._flick:
+                self._flick.sample(event.x_root, event.y_root, event.time)
             if self.director.dragging or dx * dx + dy * dy >= 25:
                 self.director.drag(True)
-                self._move(x + dx, y + dy)
-        elif self._hover is None and LABEL <= event.y < LABEL + self.size * 0.66:
+                self.stage.move(x + dx, y + dy)
+        elif (self._hover is None and not self.stage.flight
+              and 0 <= event.y - self.stage.caption_y - LABEL < self.size * 0.66):
             self._hover = monotonic() + 0.35
         return True
 
     def _release(self, widget, event):
         if event.button == 1 and self._link_press:
             number, self._link_press = self._link_press, None
-            if (number == self._link and self._caption
-                    and self._caption[1].contains_point(int(event.x), int(event.y))):
+            if number == self._link and self._on_link(event):
                 self.open_thread(self.tracker, number)
             return True
         if event.button == 1 and self._press:
+            px, py, x, y = self._press
+            flick, self._flick = self._flick, None
             self._press = None
             if self.director.dragging:
                 self.director.drag(False)
+                if flick:
+                    velocity = flick.release(event.x_root, event.y_root, event.time)
+                    self.stage.release(x + event.x_root - px, y + event.y_root - py,
+                                       event, velocity, monotonic())
             else:
                 self.play("Pet")
         return True

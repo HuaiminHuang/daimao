@@ -108,6 +108,14 @@ class Panel(Gtk.Window):
             widget.set_hexpand(True)
             grid.attach(label(title), 0, i, 1, 1)
             grid.attach(widget, 1, i, 1, 1)
+        self.bounce = Gtk.Switch(active=prefs.bounce)
+        self.bounce.get_accessible().set_name("拖拽弹跳")
+        self.bounce.set_valign(Gtk.Align.CENTER)
+        self.bounce.connect("notify::active", lambda w, _: self._apply(bounce=w.get_active()))
+        explanation = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        explanation.add(label("拖拽弹跳"))
+        explanation.add(label("快甩腾空，慢拖或停顿后松手可摆放。", True))
+        self.settings_box.add(line(explanation, self.bounce, expand=explanation))
         self.settings_box.add(Gtk.Separator())
         self.settings_box.add(label("Codex 状态与动作"))
         self.editor = ReactionEditor(self.pet, self._apply)
@@ -291,6 +299,7 @@ class Panel(Gtk.Window):
         self.syncing = True
         self.source.set_active_id(pet.source)
         self.size.set_active_id(str(pet.size))
+        self.bounce.set_active(prefs.bounce)
         self.mode.set_active_id(prefs.mode)
         self.syncing = False
         self.interval.set_sensitive(prefs.mode == "interval")
