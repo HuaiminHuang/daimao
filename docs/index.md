@@ -18,6 +18,7 @@
 
 | 要做什么 | 阅读顺序 |
 |---|---|
+| 第一次开发、运行合成示例或配置 OpenCode | [开发环境与可选技能](development.md) |
 | 理解架构、状态与隐私 | [设计边界](design.md) → [术语表](../GLOSSARY.md) → [协议](protocol.md) |
 | 接入另一个助手 | [适配器和双来源演示](adapters.md) → [测试条件](testing.md) |
 | 编排一段表演 | [造型与动作设计](motion.md) → [动作模块](animation.md) → [Blender 工作区](../blender/README.md) |

@@ -6,9 +6,9 @@
 /tiki-pet-2.0/
 /blender/local/
 /.local-blender/
-/.opencode/skills/blender-*/
-/.opencode/blender-skills-LICENSE
-/.opencode/opencode.jsonc
+/.opencode/
+/opencode.json
+/opencode.jsonc
 # 本地账号、环境和客户端配置。保留 adapters/ 内的公开插件补丁。
 .env
 .env.*
