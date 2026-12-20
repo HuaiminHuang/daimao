@@ -46,7 +46,7 @@ Web 和 Desktop 共用 `web` Client。`shell.overlay` 在右下角常驻一张�
 以下测试以本地 React 18、模拟插槽和合成状态驱动真实 Chromium，独立于 DSH 宿主安装验收。`DAIMAO_UI_MODULES` 指向含 `react`、`react-dom` 和 `playwright` 的绝对 `node_modules` 路径。可设置 `DAIMAO_UI_CHROMIUM` 为 Chromium 可执行文件绝对路径。
 
 ```sh
-work=$(mktemp -d /tmp/opencode/daimao-ui.XXXXXX)
+work=$(mktemp -d)
 HOME="$work" TMPDIR="$work" DAIMAO_UI_MODULES=/path/to/node_modules \
   DAIMAO_UI_CHROMIUM=/path/to/chrome xvfb-run -a node --test tests/dsh-ui.test.mjs
 ```
@@ -59,5 +59,14 @@ HOME="$work" TMPDIR="$work" DAIMAO_UI_MODULES=/path/to/node_modules \
 2. **逐帧推进**。检查长时间待机和结果动作，再从 `Working` 第 6 帧切到等待。应走完第 7–16 帧，接 `WorkLand` 全部 8 帧。抱爪结束后检查完整的出错动作和返回待机。
 
 两步合计覆盖整张图集的有效格。每格至少一次将画布实际像素与单独裁出的参考格比对，要求 Alpha 相同、预乘后的颜色相同。日志中的 `920 cells`（V0.4 为 `832 cells`）表示覆盖的格数，帧率只统计按实际时钟播放的部分。
+
+### V0.5 实测
+
+正式图集为 **11,032,520 字节**。逐格对照 768×768 原帧的固定取景和缩放结果，920 格的透明度和预乘颜色全部匹配，每段内部没有重复格。最小透明边距是 1 像素，出现在 `Done` 第 29 帧。末行 8 个空格全透明。
+
+- **换姿与收势**：正式目录复测使用 Chrome 156.0.8078.47，待机每秒可见 29.76 次变化。按实际时钟连续记录 434 帧，平均 29.98 fps，帧间隔 p95 为 34.0 毫秒，最大 45.2 毫秒。加上逐帧推进，画布像素覆盖全部 920 格。故意跳过 `WorkLand` 首帧后，测试会在 `Working` 第 16 帧后报错。
+- **缩放**：开启「减少动态效果」，每个状态取一张代表帧，分别检查 64、90、124 CSS 像素宽和 1、1.5、2、2.5 倍屏幕。72 张实拍中，可见区域内都没有与相邻行或列完全相同的整行或整列。按缩放比例折算后，Alpha 总量与图格相比最多相差 0.29%。这项检查使用本地 React 插槽，真实客户端联测见 [DSH Web 与独立桌宠](dsh.md#同一轮同时看-web-和独立桌宠)。
+
+### V0.4 历史实测
 
 V0.4 正式图集为 **9,642,388 字节**。Chromium 实测待机每秒 29.56 次变化，连续采样 434 帧约 29.64 fps，帧间隔 p95 为 36.9 毫秒，最大 115.1 毫秒。短版摇草逐帧检查两轮共 112 帧。另在 124 CSS 像素宽、设备倍率 1、1.5、2、2.5 下检查缩放，角色可见区未出现整行或整列连续重复。实际帧间隔受宿主负载和后台节流影响。

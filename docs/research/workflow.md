@@ -1,5 +1,7 @@
 # 呆猫的提交、合并与发布
 
+本文记录 V0.4 基线的选型依据。基线已通过 [PR #11](https://github.com/HuaiminHuang/daimao/pull/11) 合并并发布为 [v0.4.0](https://github.com/HuaiminHuang/daimao/releases/tag/v0.4.0)。V0.5 起的日常步骤见[贡献指南](../contributing.md)，提交前统一执行 [`scripts/check-public`](../../scripts/check-public)，选测条件见[测试说明](../testing.md)。
+
 ## V0.4 基线：必须先确认的边界
 
 - **先交付 V0.4，再开始 V0.5。** 基线只收已完成的代码、清单、合成测试和文档。按[公开范围](../../README.md)逐项暂存，检查 `git diff --cached --name-status`、`git diff --cached --check` 和完整暂存差异，另核对二进制文件与提交署名。排除私人路径、账号、密钥、日志和真实客户端数据。[忽略规则](../../.gitignore)对[已跟踪文件无效](https://git-scm.com/docs/gitignore)。
@@ -17,7 +19,7 @@
 
 在目标为 `main` 的 `pull_request` 和推送到 `main` 的 `push` 上运行相同公开检查。使用 GitHub 托管的 Linux runner，配置 `permissions: contents: read`、checkout 的 `persist-credentials: false`，不注入私密凭据，不用 `pull_request_target` 执行 PR 代码。[工作流语法](https://github.com/github/docs/blob/92b5c4d58ad626ce9babb7aef4e37f687f76f1ca/content/actions/reference/workflows-and-actions/workflow-syntax.md) · [安全指南](https://github.com/github/docs/blob/92b5c4d58ad626ce9babb7aef4e37f687f76f1ca/content/actions/reference/security/secure-use.md) · [checkout 权限](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/README.md#recommended-permissions)
 
-以下版本已从官方仓库核对发布标签、提交及 `action.yml`，可直接作为 `uses`。这项核对不代表已运行 CI。
+以下版本已从官方仓库核对发布标签、提交及 `action.yml`。[仓库 CI](../../.github/workflows/ci.yml) 使用完整提交 SHA。在 V0.5 的编码器修复中，[PR 检查](https://github.com/HuaiminHuang/daimao/actions/runs/50554203055)和[合并后的主分支检查](https://github.com/HuaiminHuang/daimao/actions/runs/50554530079)均通过。后续更新需重新验证目标提交。
 
 | 固定引用 | 官方定义 |
 | --- | --- |

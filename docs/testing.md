@@ -1,5 +1,24 @@
 # 在 Linux 上测试呆猫
 
+## V0.5 验收记录
+
+按用途选择测试。只有仓库源码时，从[公开测试](#只有公开源码)开始。备有获授权的本地素材时，再按下表找相应检查。部分场景共用同一组测试，不能跨行累加。下文的帧率来自本次 Linux 测量，机器负载和宿主版本都会影响结果。
+
+`scripts/check-public` 检查了 167 个公开文件，Ruff 和 Pyright 通过。默认环境下，Python 主套件 179 项通过、33 项跳过，动作与媒体 112 项通过、6 项跳过，Node 7 项通过、13 项跳过。
+
+在有本地素材和相应宿主的环境中，另按下面的条件分组运行。把默认跳过的 **52 项**按完整测试名与 33 条成功命令的记录对照，全部找到通过结果。不同倍率、客户端版本或多次运行覆盖同一项时只计一次。启用 Blender 母版、浏览器和 dsh-pet 后，动作与媒体整组 118 项通过；启用 DSH 宿主和图形环境后，Node 整组 20 项通过。早期失败和重复测量中的波动见[串播与接缝](viewer.md#串播与接缝)和[终端实测](pet.md#v05-实测)。
+
+| 范围 | 检查了什么 |
+|---|---|
+| [制作](../blender/README.md#已完成的验证) | 重新打开 Blender 5.2.6 LTS 母版，九项检查通过。对照骨骼、耳尖、足底、球爪和道具接触，再看试片。 |
+| [原帧与视频](viewer.md#v05-实测) | 65 段、7286 帧完整解码。Chrome 原速串播 7490 帧，72 个段间切点，0 掉帧。[第三方 dsh-pet](viewer.md#第三方-dsh-pet) 另测，工作和等待循环时有少量掉帧。 |
+| [GTK 桌宠](gtk-checks.md#v05-实测) | 1×、2× 各组 72 项中 71 项通过，余下的点播测试用正式素材单独通过，每档 43 项、6646 帧。另查 36 个截图场景、八轮待机、常驻间隔、任务中断和五分钟超时。 |
+| [Codex](codex.md#v05-隔离联测) | 两版原生程序各跑六轮，含中断、模型拒绝、重试和工具调用。[终端 V1](pet.md#v05-实测)与[桌面 Mini V3](codex-desktop.md#v05-图集和缩放对照)分开验证。 |
+| [DSH](dsh.md#真实宿主-gui-冒烟范围) | [Web](dsh-ui.md#v05-实测) 与 [Linux Desktop](dsh-desktop.md#v05-双窗口实测) 分别对照窗口内角色和独立桌宠。覆盖问答、拒绝、中断与后续轮次。 |
+| [升级与回退](versions.md#怎样确认回退完整) | 临时用户目录内从 `v0.4.0` 更新六个安装目标，重复安装后回退。旧版重新识别全部目标，其他角色和测试配置保持不变。 |
+
+**范围说明**：桌面自动化在虚拟显示和临时配置中运行。助手联测使用真实客户端和本地模拟回复，不要求个人账号信任 Hooks 或向模型发送项目内容。公开测试可按本文命令复现；实测中的额外逐帧对照、截图与个人配置均留在本机。
+
 ## V0.4 验收记录
 
 下表列出启用本地素材和宿主后的测试范围。部分命令重复覆盖同一测试，行数不直接相加。脚本默认只跑无需个人配置的部分。
@@ -10,11 +29,13 @@
 | GTK / D-Bus | 1×、2× 各 15 项通过；正式素材另测两种倍率，八轮待机 29.71–30.19 fps。[帧率与命中](gtk-checks.md) |
 | Codex | [终端](pet.md)的 V1 单独安装与 V1/V3 共存两项通过；[桌面版](codex-desktop.md)文件访问监测和未登录启动两项通过。另在已登录 Mini 对照新版图集。两个版本的 App Server 均识别 [11 个 Hooks](codex.md#v04-隔离验收记录)，个人会话信任与任务驱动不在隔离测试内。 |
 | DSH | [Node 与 Web](dsh.md#真实宿主-gui-冒烟范围) 17 项、Linux Desktop Host 与 Electron GUI 2 项均通过。 |
-| Blender、媒体和评审工具 | 开启三组选测，76 项通过。正式素材另做[母版检查](../blender/README.md#已完成的验证)、[原速串播和 dsh-pet 播放检查](viewer.md#验证)。 |
+| Blender、媒体和评审工具 | 开启三组选测，76 项通过。正式素材另做[母版检查](../blender/README.md#v04-历史记录)、[原速串播和 dsh-pet 播放检查](viewer.md#v04-历史实测)。 |
 
 ## 只有公开源码
 
-在仓库根目录运行。准备 Python 3.10+、支持 WebP 的 Pillow（建议 10+）、Node.js 22+。动作与媒体测试还需要 `ffmpeg` 和 `ffprobe`，FFmpeg 需支持 `libvpx-vp9`。临时目录应支持硬链接和 Unix 套接字。
+一次跑完公开检查：按[贡献指南](contributing.md#公开检查依赖)准备工具，在仓库根目录执行 [`scripts/check-public`](../scripts/check-public)。它会运行 Ruff、Pyright 和下列三组测试。Git 检出的仓库还会检查索引中的公开文件。解压源码包在本机运行时会跳过索引检查；`CI=true` 时缺少 Git 检出会报错。
+
+只想分组运行测试时，准备 Python 3.10+、PyYAML、支持 WebP 的 Pillow（建议 10+）、Node.js 22+。动作与媒体测试还需要 `ffmpeg` 和 `ffprobe`，FFmpeg 需支持 `libvpx-vp9`。临时目录应支持硬链接和 Unix 套接字。
 
 下面用 `env -i` 只保留命令搜索路径、主目录和语言设置，避免继承选测开关。无需私人素材、助手账号、桌面会话或 Blender。
 
@@ -77,6 +98,6 @@ DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 
 用 `python3 -B -m unittest discover -s blender/motion -p test_viewer.py -v` 单独运行评审页测试。按需在命令前设置相应变量，并替换文件名：
 
-- `test_viewer.py`：`VIEWER_BROWSER` 指向支持沙箱的 Chromium，Node 需能加载 Playwright。正式视频另见[离线评审](viewer.md#验证)。
+- `test_viewer.py`：`VIEWER_BROWSER` 指向支持沙箱的 Chromium，Node 需能加载 Playwright。合成短片用 `--from-first-frame` 等待第 0 帧回调，再原速播放。正式视频另用 `node blender/motion/check_viewer.cjs` 检查点击后的直接起播；两种方式和判断条件见[离线评审](viewer.md#验证)。
 - `test_host_smoke.py`：`DAIMAO_PET_HOST` 指向已准备好的第三方 dsh-pet 环境，使用合成视频。它与 DeepSeek Harness 的 Observer 是两套入口。
-- `test_render.py`：仅在已准备好 [Blender 工作区](../blender/README.md)时设置 `BLENDER_MASTER` 指向获授权的 `.blend` 母版。此项会实际启动 Blender，渲染两帧并检查损坏后的恢复。
+- `test_render.py`：仅在已准备好 [Blender 工作区](../blender/README.md)时设置 `BLENDER_MASTER` 指向获授权的 `.blend` 母版。它在临时目录渲染两帧待机，损坏第二帧再检查能否只修复该帧。母版旁有完整清单、Codex 采样帧和对应的 `hashes.json` 时，另在临时副本中去掉 `Error` 第 39 帧，检查能否补回这一帧并复用其余 45 帧。只在空闲显卡上串行运行。
