@@ -1,7 +1,6 @@
 import json
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from daimao.motion import Director, Frame
 from daimao.state import View
@@ -50,19 +49,21 @@ class ExpandedLibraryTest(unittest.TestCase):
                 p.advance(thinking, i/30)
             self.assertEqual(p.advance(thinking, (2*n+55)/30), Frame("ThinkingIn", 1))
 
-    def test_quiet_pool_adds_grooming_but_leaves_big_camera_moves_for_manual_play(self):
-        observed = set()
-
-        def choose(options):
-            observed.update(options)
-            return options[0]
-
-        with patch("daimao.motion.choice", choose):
-            for version in ("0.4", "0.5"):
-                observed.clear()
+    def test_random_covers_each_finite_show_once_per_round(self):
+        for version, count in (("0.4", 20), ("0.5", 42)):
+            with self.subTest(version=version):
                 p = player(version)
-                for i in range(1800):
-                    p.advance(IDLE, i/30)
-                self.assertTrue({"Listen", "Rub", "FoxtailIdle"} <= observed)
-                self.assertEqual(observed & NEW,
-                                 set() if version == "0.4" else {"Wash", "CupEar", "Hesitate", "Hush"})
+                seen = []
+                previous = p.advance(IDLE, 0)
+                for i in range(1, 2 * count * 55 * 30):
+                    frame = p.advance(IDLE, i / 30)
+                    if previous.clip == "Idle" and frame.clip != "Idle":
+                        name = "Side" if frame.clip == "SideIn" else frame.clip
+                        self.assertNotIn(name, seen[-5:])
+                        seen.append(name)
+                        if len(seen) == 2 * count:
+                            break
+                    previous = frame
+                self.assertEqual(len(seen), 2 * count)
+                for start in (0, count):
+                    self.assertEqual(set(seen[start:start + count]), set(p.shows) - {"Sleep"})

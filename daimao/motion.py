@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from random import choice, uniform
 
+from .idle_draw import IdleDraw
 from .reactions import Reactions
 from .state import View
 
@@ -64,7 +65,6 @@ _ENTER = {
 _LEAVE = {key: value[:-2] + "Out" for key, value in _ENTER.items()}
 _LOOP = {clip: state for state, clip in _ENTER.items()}
 _PROFILE = ("SideIn", "SideRun", "SideRun", "SideLook", "SideOut")
-_QUIET = ("Listen", "Rub", "Caught", "Wave", "FoxtailIdle", "Wash", "CupEar", "Hesitate", "Hush")
 CLIPS = (
     set(SHOWS) - {"Side"}
     | set(_PROFILE)
@@ -154,6 +154,7 @@ class Director:
     def __init__(self, lengths: dict[str, int], now: float):
         self.lengths = lengths
         self.shows = available_shows(lengths)
+        self._draw = IdleDraw(self.shows, lambda: uniform(22, 42))
         self.mode, self.show, self.interval = "random", None, 30
         self.dragging = False
         self.reset(now)
@@ -179,14 +180,16 @@ class Director:
         self._worker = None
         self._laps = 0
         self._sleep = False
-        self._recent = ()
-        self._next_idle = now + uniform(22, 42) if self.mode == "random" else None
+        self._next_idle = None
+        self._draw.restart(now if self.mode == "random" and self._clip == "Idle" else None)
 
     def set_reactions(self, rules):
         self._reactions = Reactions(rules)
 
     def set_routine(self, mode, show=None, interval=30):
         validate_routine(self.shows, mode, show, interval)
+        if mode != self.mode:
+            self._draw.restart()
         playing = "Side" if self._clip in _PROFILE else self._clip
         if mode != "interval" or show == playing:
             # The current performance counts. Start the rest when it finishes.
@@ -202,6 +205,7 @@ class Director:
     def request(self, name):
         if name not in self.shows:
             raise ValueError(f"unknown performance: {name}")
+        self._draw.restart()
         self._pending_result = None
         self._sleep = name == "Sleep"
         self._manual = None if self._sleep else name
@@ -209,6 +213,7 @@ class Director:
     def drag(self, active):
         self.dragging = active
         if active:
+            self._draw.restart()
             self._pending_result = None
             self._sleep = False
             self._manual = None
@@ -263,16 +268,6 @@ class Director:
                     self._next_idle = now + self.interval
             elif now >= self._next_idle:
                 return self.show
-        if self.mode == "random" and self._clip == "Idle":
-            if self._next_idle is None:
-                self._next_idle = now + uniform(22, 42)
-            # Wait up to another 79 frames for a natural breath, without
-            # accelerating the idle or queuing a show behind a new task.
-            if now >= self._next_idle and self._index in (70, 149):
-                options = [n for n in _QUIET if n in self.shows and n not in self._recent]
-                if options:
-                    return choice(options)
-                self._recent = ()
         return "Idle"
 
     def _start(self, clip):
@@ -282,8 +277,6 @@ class Director:
     def _neutral(self, goal, view):
         goal = self._reactions.start(goal)
         self._next_idle = None
-        if goal in _QUIET:
-            self._recent = (*self._recent[-1:], goal)
         if goal == self._manual:
             self._manual = None
         if goal == "Side":
@@ -305,9 +298,13 @@ class Director:
             self._clip, self._index = pose
         elif clip in _PROFILE[:-1]:
             urgent = self.dragging or view.state != "idle" or self._pending_result is not None
+            self._side_complete = clip == "SideLook"
             self._profile = len(_PROFILE) - 1 if urgent else self._profile + 1
             self._start(_PROFILE[self._profile])
         else:
+            if clip == "SideOut" and self._side_complete:
+                clip = "Side"
+            self._draw.complete(clip)
             self._neutral(goal, view)
 
     def advance(self, view: View, now: float) -> Frame:
@@ -321,11 +318,15 @@ class Director:
         self._fraction += elapsed * FPS
         default = self._goal(view, now)
         goal = self._reactions.goal(view, default, self.dragging)
+        free = self.mode == "random" and view.state == "idle" and goal == "Idle"
         if self._fraction >= 1 - 1e-7:
             self._fraction = self._fraction - 1 if self._fraction < 2 else 0.0
+            if free and self._clip == "Idle" and self._index in (70, 149):
+                goal = self._draw.pick(now, choice) or goal
             self._step(goal, view)
         elif self._clip == "Idle" and goal != "Idle" and self._index == 0:
             self._neutral(goal, view)
+        self._draw.update(now, free and self._clip == "Idle")
         self.transition = None
         activity = view.activity or view.state
         if not self.dragging and activity in ("working", "thinking"):

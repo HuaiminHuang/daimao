@@ -1,6 +1,5 @@
 import importlib.util
 import unittest
-from unittest.mock import patch
 
 from daimao.state import View
 
@@ -138,11 +137,6 @@ class MotionTest(unittest.TestCase):
         self.assertEqual(self.play("waiting", 1), ["Groove"])
         self.assertEqual(self.play("working", 20), ["Groove", "Working"])
 
-    def test_quiet_interval_restarts_after_a_task(self):
-        self.play("idle", 21 * 30)
-        self.play("thinking", 60)
-        self.assertEqual(self.play("idle", 22 * 30), ["Thinking", "ThinkingOut", "Idle"])
-
     def test_leaving_held_poses_eases_back_before_the_next_clip(self):
         from daimao.motion import Director
 
@@ -184,37 +178,28 @@ class MotionTest(unittest.TestCase):
         self.ticks = 55
         self.assertIn("Gong", self.play("idle", 5))
 
-    def test_auto_shows_wait_for_natural_breaths_and_avoid_recent_choices(self):
+    def test_auto_shows_wait_for_natural_breaths(self):
         idle = View("idle", "", 1, True)
         shows = []
         prev = self.player.advance(idle, 0)
         self.assertEqual((prev.clip, prev.number), ("Idle", 1))
         quiet = 1
-        for i in range(1, 30 * 240):
+        for i in range(1, 30 * 260):
             frame = self.player.advance(idle, i / 30)
             if frame.clip == "Idle":
                 if prev.clip == "Idle":
                     self.assertEqual(frame.number, prev.number % 150 + 1)
                 quiet += 1
-            elif frame.number == 1:
-                self.assertIn(frame.clip, {"Listen", "Rub", "Wave", "Caught", "FoxtailIdle"})
-                self.assertNotIn(frame.clip, shows[-2:])
+            elif prev.clip == "Idle":
+                self.assertEqual(frame.number, 1)
                 self.assertIn(prev.number, (71, 150))
                 self.assertTrue(22 * 30 <= quiet <= 45 * 30)
                 shows.append(frame.clip)
                 quiet = 0
-            else:
+            elif prev.number < LENGTHS[prev.clip]:
                 self.assertEqual((frame.clip, frame.number), (prev.clip, prev.number + 1))
             prev = frame
         self.assertGreaterEqual(len(shows), 5)
-
-    def test_only_short_foxtail_can_play_automatically(self):
-        def prefer_foxtail(options):
-            self.assertNotIn("Foxtail", options)
-            return "FoxtailIdle" if "FoxtailIdle" in options else options[0]
-
-        with patch("daimao.motion.choice", prefer_foxtail):
-            self.assertEqual(self.play("idle", 46 * 30), ["Idle", "FoxtailIdle", "Idle"])
 
     def test_task_during_a_show_finishes_the_shot_and_uses_latest_status(self):
         for clip in ("Listen", "Rub", "Peekaboo", "FoxtailIdle", "Foxtail"):
