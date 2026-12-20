@@ -2,6 +2,7 @@
 
 import os
 import struct
+from contextlib import suppress
 from pathlib import Path
 
 from .motion import Frame
@@ -45,7 +46,12 @@ class Album:
         for clip, count in self.lengths.items():
             for n in range(1, count + 1):
                 path = self.path(Frame(clip, n))
-                with path.open("rb") as stream:
+                with path.open("rb", buffering=0) as stream:
+                    # A launch reads just the two ends of thousands of PNGs.
+                    # Avoid pulling their image data into the page cache.
+                    if not full:
+                        with suppress(AttributeError, OSError):
+                            os.posix_fadvise(stream.fileno(), 0, 0, os.POSIX_FADV_RANDOM)
                     header = stream.read(26)
                     if header[:8] != b"\x89PNG\r\n\x1a\n" or header[16:] != struct.pack(
                         ">IIBB", 768, 768, 8, 6

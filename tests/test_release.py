@@ -43,6 +43,36 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(album.version, "0.4")
         self.assertEqual((len(album.lengths), sum(album.lengths.values())), (43, 2686))
 
+    def test_quick_check_reads_only_frame_edges(self):
+        from fixtures_daimao import album
+
+        counter = Path("/proc/self/io")
+        if not os.access(counter, os.R_OK):
+            self.skipTest("Linux process I/O counters unavailable")
+        library = assets.Album(album(self.root))
+
+        def bytes_read():
+            return int(dict(line.split(": ") for line in counter.read_text().splitlines())["rchar"])
+
+        before = bytes_read()
+        library.check()
+        # Each PNG needs a 26-byte header and 12-byte trailer. Allow a little
+        # room for reading the counter itself without relying on disk timing.
+        self.assertLess(bytes_read() - before, 64 * sum(library.lengths.values()) + 4096)
+
+    def test_invalid_frame_still_fails_if_filesystem_rejects_access_hint(self):
+        from fixtures_daimao import album
+
+        library = assets.Album(album(self.root))
+        last = self.root / "frames/Bow/0083.png"
+        content = last.read_bytes()
+        last.unlink()  # Other frames in the fixture are hard links.
+        with patch.object(os, "posix_fadvise", side_effect=OSError, create=True):
+            for broken in (b"!" + content[1:], content[:-1]):
+                last.write_bytes(broken)
+                with self.assertRaisesRegex(ValueError, r"0083\.png"):
+                    library.check()
+
     def test_strict_versions_types_and_durations(self):
         clips = self.old["clips"]
         first, second, *rest = clips
