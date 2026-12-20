@@ -429,7 +429,7 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from score import MARKS
 
-    from daimao.motion import SHOWS
+    from daimao.contracts.animation import SHOWS
     from daimao.release import LOCAL_ROOT, VERSION
 
     root = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)

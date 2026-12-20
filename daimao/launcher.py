@@ -5,23 +5,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .assets import Album, data_home
+from .assets import Album
 from .release import REPO, SERIES
-
-
-def _quote(path):
-    text = str(path)
-    if any(c in text for c in "\r\n\0"):
-        raise ValueError("unsupported path in desktop entry")
-    text = text.replace("%", "%%")
-    for c in ("\\", '"', "`", "$"):
-        text = text.replace(c, "\\" + c)
-    return '"' + text.replace("\\", "\\\\") + '"'
+from .xdg import data_home, quote_exec
 
 
 def _entry(root: Path, *, generation=3):
     root = root.absolute()
-    cmd = f"{_quote(sys.executable)} -I {_quote(REPO / 'bin/daimao')} run --assets {_quote(root)}"
+    cmd = f"{quote_exec(sys.executable)} -I {quote_exec(REPO / 'bin/daimao')} run --assets {quote_exec(root)}"
     path = str(REPO).replace("\\", "\\\\")
     icon = str(root / "frames/Idle/0001.png").replace("\\", "\\\\")
     items = [

@@ -2,6 +2,42 @@
 
 呆猫可以独立陪伴，也可以提示助手的工作阶段、需要用户处理的交互和本轮结果。回复问题、审批、取消和重试都在助手中完成。桌宠不向助手发送决定，也不根据工具数量或等待时间推算进度。
 
+## 仓库结构与依赖
+
+从 [`bin/daimao`](../bin/daimao) 进入[命令分派](../daimao/__main__.py)。`run` 启动桌宠，`check` 校验素材，`install`、`status`、`uninstall` 按目标加载安装代码。比如 `status codex` 只需 Python 标准库，不加载 DSH、桌宠播放器或 GTK。
+
+下图实线表示代码依赖，虚线表示跨进程传递的数据。
+
+```mermaid
+flowchart TD
+    CLI["bin/daimao → daimao/__main__.py"] --> GTK["desktop.py · panel/"]
+    CLI --> Hosts["daimao/adapters/ 宿主安装与回调"]
+    CLI --> Album["assets.py · release.py"]
+    GTK --> Core["turn.py · state.py · motion.py"]
+    GTK --> Album
+    GTK --> Socket["listener.py"]
+    Socket --> Core
+    Hosts -. Codex 事件 .-> Socket
+    JS["adapters/dsh/ 宿主 JS"] -. DSH 事件 .-> Socket
+    Hosts -->|仅 DSH 内嵌版生成转场表| Core
+    Hosts --> Format["daimao/contracts/ 共享格式"]
+    Core --> Format
+    Album --> Format
+    Studio["blender/ 制作与导出"] --> Format
+    Studio --> Album
+    Studio -. 清单与 PNG .-> Album
+```
+
+| 改动位置 | 放什么 | 怎样验证 |
+|---|---|---|
+| `daimao/` 主程序 | `turn` 跟踪一轮，`state` 汇总会话，`reactions` 选反馈，`motion` 控制切点，`idle_draw` 管待机抽样。`bounce` 单独计算轨迹。以上模块均可脱离桌面运行。 | `tests/desktop/` 下的状态、动作和物理测试 |
+| `daimao/desktop.py`、`desktop_stage.py`、`panel/` | GTK 窗口、绘制和输入；面板按窗口、会话列表、行为编辑和共用控件拆开。面板从现有桌宠取得状态，不启动助手。 | [隔离显示测试](testing.md#选测独立桌宠) |
+| `daimao/adapters/`、根目录 `adapters/` | 前者是 Python 回调与安装代码；后者是 DSH 要加载的 JS 和补丁。顶层 `daimao/codex.py` 等旧入口保留给已安装命令。 | `tests/adapters/`，先用[合成事件](adapters.md)验证 |
+| `blender/motion/` | 制作、导出与离线评审。`daimao/contracts/animation.py` 共享帧号、名称和节拍，`contracts/codex.py` 共享图集元数据。版本清单在 `daimao/albums/`。导出工具不导入安装器，运行时不导入 `bpy`。 | `tests/blender/`，母版和宿主按需选测 |
+| `scripts/`、`.github/workflows/` | 开发环境与公开检查。 | `tests/release/`，包括安装、升级和代码依赖 |
+
+新增模块时，先用 `python3 -B -m unittest tests/release/test_architecture.py` 核对方向。这个[独立测试](../tests/release/test_architecture.py)检查直接导入，并在不加载第三方包的进程里读取偏好、查询 Codex 安装状态。动态加载与真实宿主行为另用集成测试验证。设计参考见[GitHub 项目对照](research/repository-architecture.md)。
+
 ## 选择显示位置
 
 | 入口 | 状态来自哪里 | 多会话时跟随谁 |
@@ -16,7 +52,7 @@
 
 新增 Harness 可以先[用合成事件跑通适配器](adapters.md)，验证首包、会话竞争、长短工具调用和收尾动作。
 
-`daimao/listener.py` 校验本机消息，`daimao/state.py` 的 `Tracker` 维护当前来源、轮次和未决项。`CodexSessions` 汇总每个 Codex 会话的状态，`daimao/desktop.py` 据此更新文字和动作目标。右键菜单中的「等待首个事件」和「已收到事件」只反映本次绑定的收包情况，安静期间没有心跳可判断是否断线。
+`daimao/listener.py` 校验本机连接与报文边界，`daimao/turn.py` 的 `valid_event` 校验字段，`Tracker` 维护当前来源、轮次和未决项。`daimao/state.py` 的 `CodexSessions` 汇总每个 Codex 会话的状态，`daimao/desktop.py` 据此更新文字和动作目标。右键菜单中的「等待首个事件」和「已收到事件」只反映本次绑定的收包情况，安静期间没有心跳可判断是否断线。
 
 | 观察到的事实 | 独立桌宠提示 | 如何恢复 |
 |---|---|---|

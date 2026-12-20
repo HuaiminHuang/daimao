@@ -35,7 +35,7 @@ Python 适配器集中在 [`daimao/adapters/`](../daimao/adapters/)，新代码�
 3. **按证据映射。** Codex `PermissionRequest` 是弱提示，`Stop` 不能推断成功。DSH `ask_user_question` 只按工具名分类，返回按调用 ID 配对；审批独立配对，优先于问答。只有明确的整轮结果才发成功或失败；DSH `turn/end` 的 `aborted` 映射中断，未知原因映射 `unknown`。工具返回、审批结束和静默超时都不能证明成功。
 4. **单向尽力投递。** 遵守[协议 v1](protocol.md)的字段、权限、序号和长度约束。每连接一条 UTF-8 JSON 加 LF，含 LF 最多 4096 字节，写完关闭，接收端等 EOF。限制时间和队列，不可用时静默放弃，不阻塞宿主决策。相同 UID 的其他程序也能发包；不得据此批准、执行、回复或自动信任任何插件。审批始终留在宿主里。
 
-**独立桌宠**：`standalone` 关闭监听。`codex`、`dsh` 二选一，同一用户的多个实例共用入口。DSH 一次只跟随一个 `(session, turn)`，Codex 由 `CodexSessions` 为每个会话单独维护一个 [Tracker](../daimao/state.py)，再按优先级汇总。切换来源会丢弃待收连接、重置跟踪和待播动作。动作门槛与收势交给 [Director](../daimao/motion.py)，适配器无需发送动作名。详见[动作响应](reactions.md)。
+**独立桌宠**：`standalone` 关闭监听。`codex`、`dsh` 二选一，同一用户的多个实例共用入口。DSH 一次只跟随一个 `(session, turn)`，Codex 由 [CodexSessions](../daimao/state.py) 为每个会话单独维护一个 [Tracker](../daimao/turn.py)，再按优先级汇总。切换来源会丢弃待收连接、重置跟踪和待播动作。动作门槛与收势交给 [Director](../daimao/motion.py)，适配器无需发送动作名。详见[动作响应](reactions.md)。
 
 **DSH 窗口内 UI**：[dsh-ui](../adapters/dsh-ui/) 与 Observer 分开安装。`package.json` 声明 Web 客户端，服务端 `index.js` 的 `apply` 为空。`client.js` 通过 `conversation.composer.dock` 观察主视图，在 `shell.overlay` 绘图。只取运行标志、活动调用数量、待交互标志和末轮编号、开闭及结束类别；不得读取正文或外传宿主数据。只为观察到的开放轮次展示对应结果，切换视图不重播历史。它不发 v1 消息，也不受桌宠绑定影响。安装时由 `daimao/adapters/dsh.py` 填入 [dsh_sheet](../daimao/adapters/dsh_sheet.py) 校验的本地图集和生成的转场表。见 [UI 边界](dsh-ui.md)。Codex 自带的 [Mini](codex-desktop.md) 和 [终端伙伴](pet.md) 也由宿主控制。
 
@@ -46,8 +46,9 @@ Python 适配器集中在 [`daimao/adapters/`](../daimao/adapters/)，新代码�
 | 位置 | 需要决定或修改的内容 |
 | --- | --- |
 | 宿主侧新适配器与测试 | 先列出可信的开轮、配对、等待和终态信号，确定 ID 生命周期与顺序保证。用合成回调断言完整输出白名单、子代理过滤、重复与丢包、接收端缺席时宿主仍正常。 |
-| `daimao/state.py` | 扩展 `_EVENTS`、`Tracker.bind`，检查 `_valid` 和 `Tracker.feed` 的来源分支。DSH 的 `seq` 约束、补缺和销毁通知有专门语义，不能直接套在无序号的宿主上。能复用现有状态时保持 `View` 和动作层不变。 |
-| `daimao/listener.py` | 同步 `_decode` 的来源白名单。保留严格字段校验、重复键拒绝、同 UID 和帧边界检查。 |
+| `daimao/turn.py` | 扩展 `_EVENTS`、`Tracker.bind`，检查 `valid_event` 和 `Tracker.feed` 的来源分支。DSH 的 `seq` 约束、补缺和销毁通知有专门语义，不能直接套在无序号的宿主上。能复用现有状态时保持 `View` 和动作层不变。 |
+| `daimao/state.py` | 在 `tracker_for` 选择单轮跟踪或会话汇总，明确同一来源下多个会话怎样交接。 |
+| `daimao/listener.py` | `_decode` 复用 `valid_event`。保留重复键拒绝、同 UID 和帧边界检查。 |
 | `daimao/__main__.py`、`daimao/desktop.py`、`daimao/launcher.py` | 分别检查 `run --source` 的 `choices`、`SOURCES` 与 `Companion.bind`、桌面快捷操作。[任务面板](preferences.md)的来源列表使用 `SOURCES`，重启时不会擅自恢复绑定。若提供安装功能，另接 `install/status/uninstall` 的目标和分派；显式选择、可撤销、保留用户改动，信任由用户手动确认。 |
 | 协议、演示与验收 | 更新 [协议表](protocol.md)、使用说明、`scripts/adapter-demo` 的来源选项和场景。补 `test_listener.py`、`test_state.py`、`test_motion.py`、`test_cli.py` 及相关桌面测试，尤其验证跨来源拒收、换绑清理和错误结果不会庆祝。 |
 

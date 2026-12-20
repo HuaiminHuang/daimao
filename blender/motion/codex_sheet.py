@@ -80,7 +80,7 @@ def export(root, *, mini=False):
     from PIL import Image, ImageOps
 
     from daimao.assets import Album
-    from daimao.pet import MANIFEST, MINI_MANIFEST
+    from daimao.contracts.codex import MANIFEST, MINI_MANIFEST
     from daimao.release import SERIES
 
     render_plan(json.loads((root / "manifest.json").read_text(encoding="utf8")))

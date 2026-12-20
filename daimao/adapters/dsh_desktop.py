@@ -11,9 +11,8 @@ import tempfile
 from contextlib import ExitStack
 from pathlib import Path
 
-from ..assets import data_home
-from ..launcher import _quote
 from ..release import REPO
+from ..xdg import data_home, quote_exec
 from . import dsh
 
 SANDBOX = Path("/opt/google/chrome/chrome-sandbox")
@@ -59,7 +58,7 @@ def _entry(assets: Path):
 Type=Application
 Name=DSH Desktop · 呆猫
 Comment=DeepSeek Harness 客户端与窗口内呆猫
-Exec={_quote(REPO / 'bin/daimao')} dsh-desktop
+Exec={quote_exec(REPO / 'bin/daimao')} dsh-desktop
 Icon={icon}
 Terminal=false
 Categories=Development;

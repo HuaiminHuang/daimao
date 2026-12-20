@@ -8,7 +8,7 @@
 
 | 入口 | 需要的素材 | 指南 |
 |---|---|---|
-| Linux 高清桌宠 | 768×768 透明 PNG 和清单 | [启动与菜单](desktop.md) · [常驻、配色和脚垫](preferences.md) · [全部点播动作](reactions.md) |
+| Linux 高清桌宠 | 768×768 透明 PNG 和清单 | [启动与菜单](desktop.md) · [任务面板](preferences.md) · [拖拽弹跳](bounce.md) · [全部点播动作](reactions.md) |
 | 独立桌宠跟随一个助手 | 同上，另需事件发送端 | [Codex Hooks](codex.md) · [DSH 观察器](dsh.md) |
 | Codex 内置伙伴 | 终端 V1 或桌面 Mini V3 图集 | [终端 `/pets`](pet.md) · [桌面 Mini](codex-desktop.md) |
 | DeepSeek Harness 窗口内 | DSH 专用图集和 `dsh-ui` 插件 | [安装与撤销](dsh-install.md) · [Web](dsh-ui.md) · [Linux Desktop](dsh-desktop.md) |
@@ -19,7 +19,7 @@
 | 要做什么 | 阅读顺序 |
 |---|---|
 | 第一次开发、运行合成示例或配置 OpenCode | [开发环境与可选技能](development.md) |
-| 理解架构、状态与隐私 | [设计边界](design.md) → [术语表](../GLOSSARY.md) → [协议](protocol.md) |
+| 理解架构、状态与隐私 | [仓库结构与依赖](design.md#仓库结构与依赖) → [术语表](../GLOSSARY.md) → [协议](protocol.md) |
 | 接入另一个助手 | [适配器和双来源演示](adapters.md) → [测试条件](testing.md) |
 | 编排一段表演 | [造型与动作设计](motion.md) → [动作模块](animation.md) → [Blender 工作区](../blender/README.md) |
 | 打包或升级 | [版本与依赖](versions.md) → [GTK 验收](gtk-checks.md) → [宿主与媒体测试](testing.md) |
@@ -29,4 +29,4 @@
 
 - 造型和表演：[来源索引](research/character.md)、[逐片动作观察](research/motion-v05.md)、[补充检索与去重](research/motion-discovery.md)。
 - 制作和播放：[Blender 工具](research/blender-tools.md)、[旧版清晰度](research/scale.md)、[素材与授权](research/asset-reuse.md)、[dsh-pet 源码笔记](research/playback.md)。
-- 宿主事件与协作：[回调对照](research/signals.md)、[开发流程依据](research/workflow.md)。
+- 宿主事件与协作：[回调对照](research/signals.md)、[开发流程依据](research/workflow.md)、[GitHub 项目架构对照](research/repository-architecture.md)。

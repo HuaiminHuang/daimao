@@ -12,4 +12,4 @@
 
 **这是非官方的源码项目。** 仓库提供播放程序、助手适配器、Blender 动作脚本和测试。配图为原创示意，角色包、母版和第三方参考素材不随仓库发布。显示角色需要自备获授权的本地素材。
 
-[使用指南](docs/index.md) · [开发环境与可选技能](docs/development.md) · [动作一览](docs/reactions.md) · [来源与致谢](docs/research/character.md)
+[使用指南](docs/index.md) · [仓库结构与依赖](docs/design.md#仓库结构与依赖) · [开发环境与可选技能](docs/development.md) · [动作一览](docs/reactions.md) · [来源与致谢](docs/research/character.md)

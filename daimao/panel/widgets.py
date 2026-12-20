@@ -2,7 +2,7 @@
 
 from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
-from .motion import SHOWS
+from ..contracts.animation import SHOWS
 
 CAPTIONS = {
     "Idle": "待机", "Thinking": "思考", "Working": "工作", "Work": "工作", "WorkLand": "工作收尾",

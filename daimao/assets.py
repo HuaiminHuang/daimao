@@ -5,16 +5,12 @@ import struct
 from contextlib import suppress
 from pathlib import Path
 
-from .motion import Frame
+from .contracts.animation import Frame
 from .release import LOCAL_ROOT, REPO, SERIES, parse_album
+from .xdg import data_home
 
 # Logical canvas widths. At 2x, the largest renders at the native 768 px.
 SIZES = (140, 180, 240, 280, 320, 384)
-
-
-def data_home():
-    directory = Path(os.environ.get("XDG_DATA_HOME", ""))
-    return directory if directory.is_absolute() else Path.home() / ".local/share"
 
 
 def default_root():

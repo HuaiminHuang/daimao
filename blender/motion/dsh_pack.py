@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from daimao.motion import FPS, WORK_CYCLE
+from daimao.contracts.animation import FPS, WORK_CYCLE
 from daimao.release import LOCAL_ROOT, parse_album
 
 ROOT = Path(os.getenv("DAIMAO_ASSETS") or LOCAL_ROOT)

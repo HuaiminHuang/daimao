@@ -7,9 +7,23 @@ from time import localtime, monotonic, strftime, time
 
 from gi.repository import Gtk, Pango  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
-from .panel_widgets import label, line
-from .state import SessionRow
-from .thread_index import previews
+from ..reactions import STATES
+from ..state import SessionRow
+from ..thread_index import previews
+from .widgets import label, line
+
+
+def roles(view, transition):
+    parts = []
+    if view.hint:
+        parts.append(f"提示 #{view.hint} {STATES[view.state]}")
+    if view.actor:
+        parts.append(f"动作 #{view.actor}")
+    if view.link:
+        parts.append(f"跳转 #{view.link} ↗")
+    if transition:
+        parts.append("等待 180 毫秒" if transition == "delay" else "等待安全切点")
+    return "   ·   ".join(parts)
 
 
 class ThreadButton(Gtk.Button):

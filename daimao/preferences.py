@@ -7,9 +7,11 @@ import tempfile
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from .appearance import SCENES, SKINS
 from .motion import SHOWS, available_shows, validate_routine
 from .reactions import Rule, decode_rules
+
+SKINS = {"original": "原色 · 蓝莓", "mint": "薄荷青", "rose": "樱花粉"}
+SCENES = {"none": "无脚垫", "meadow": "晨露草甸", "moon": "星月绒垫"}
 
 
 @dataclass(frozen=True, slots=True)

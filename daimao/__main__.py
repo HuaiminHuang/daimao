@@ -5,10 +5,9 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, launcher
-from .adapters import codex, dsh, dsh_desktop, pet
+from . import __version__
 from .assets import SIZES, Album, default_root
-from .motion import FPS, SHOWS, available_shows
+from .contracts.animation import FPS, SHOWS
 
 
 def parser():
@@ -52,6 +51,8 @@ def manage(args):
     if getattr(args, "root", None) and target != "dsh-desktop":
         raise ValueError("--root 仅适用于 install dsh-desktop")
     if target in ("dsh", "dsh-ui"):
+        from .adapters import dsh
+
         profile = args.dsh_home / "profiles/web"
         ui = target == "dsh-ui"
         result = (dsh.install(profile, ui=ui, assets=args.assets) if action == "install"
@@ -60,12 +61,18 @@ def manage(args):
         if installed:
             note = f"\n补丁：{result['patch']}\n启动：python3 -m daimao dsh-web（沿用相同 DSH_HOME）"
     elif target == "dsh-desktop":
+        from .adapters import dsh_desktop
+
         installed = dsh_desktop.manage(action, args.assets, getattr(args, "root", None))
         if installed:
             note = "\n启动：应用菜单 → DSH Desktop · 呆猫，或 daimao dsh-desktop（独立配置）。"
     elif target == "desktop":
+        from . import launcher
+
         installed = launcher.manage(action, args.assets)
     elif target in ("pet", "mini"):
+        from .adapters import pet
+
         mini = target == "mini"
         if action == "install":
             pet.install(home, args.assets, mini=mini)
@@ -81,6 +88,8 @@ def manage(args):
         elif installed:
             note = f"\n终端：在 /pets 中选择「{name}」。桌面版 Mini 请另用 daimao install mini。"
     else:
+        from .adapters import codex
+
         if action != "status":
             getattr(codex, action)(home)
         installed = codex.status(home)
@@ -93,8 +102,12 @@ def manage(args):
 def main():
     args = parser().parse_args()
     if args.action == "dsh-desktop":
+        from .adapters import dsh_desktop
+
         return dsh_desktop.launch()
     if args.action == "dsh-web":
+        from .adapters import dsh
+
         return dsh.launch_web(args.dsh_home, cli=args.cli, port=args.port, no_open=args.no_open)
     if args.action in ("run", "check"):
         album = Album(args.assets)
@@ -102,6 +115,8 @@ def main():
         if args.action == "check":
             print(f"呆猫 V{album.version}：{len(album.lengths)} 段，{sum(album.lengths.values())} 帧，768×768 RGBA，{FPS} fps")
             return 0
+        from .motion import available_shows
+
         if args.play and args.play not in available_shows(album.lengths):
             raise ValueError(f"V{album.version} 素材中动作不可用：{args.play}")
         if not os.getenv("DISPLAY"):

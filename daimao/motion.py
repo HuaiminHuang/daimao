@@ -1,60 +1,13 @@
 """Choose complete poses at 30 fps. The label is always read directly from Tracker."""
 
-from dataclasses import dataclass
 from random import choice, uniform
 
+from .contracts.animation import FPS, SHOWS, WORK_CYCLE, Frame
 from .idle_draw import IdleDraw
 from .reactions import Reactions
 from .state import View
 
-FPS = 30
 WORK_DELAY_MS = 180
-WORK_CYCLE = ("Working", "Working", "Groove")
-SHOWS = {
-    "Pet": "摸摸头",
-    "Caught": "偷看被发现",
-    "Wave": "挥爪",
-    "Look": "追空气",
-    "Listen": "侧耳听",
-    "CupEar": "合爪侧听",
-    "Hesitate": "光点去哪了",
-    "Hush": "掩嘴偷笑",
-    "Rub": "揉眼睛",
-    "Wash": "舔爪洗脸",
-    "FoxtailIdle": "举起狗尾巴草",
-    "Peekaboo": "躲猫猫",
-    "Foxtail": "摇狗尾巴草",
-    "Nibble": "咬狗尾巴草",
-    "Flutter": "追蝴蝶",
-    "Toss": "双爪抛绣球",
-    "Fumble": "漏接 · 追弹球",
-    "ReachHop": "跳起够一够",
-    "Row": "荷叶舟划水",
-    "Duckling": "摸摸小黄鸭",
-    "Harvest": "拔胡萝卜",
-    "Bloom": "浇水等花开",
-    "Walk": "原地踏步",
-    "Side": "小跑 · 回头偷看",
-    "Trail": "出猎 · 回头等你",
-    "Boxer": "左右直拳",
-    "FanStrike": "梅花扇连击",
-    "Parasol": "旋伞格挡",
-    "Dizzy": "晕头转向",
-    "Potion": "仰头喝药",
-    "Dance": "摇摆舞",
-    "Shuffle": "碎步小跳",
-    "Encore": "加演 · 唱跳谢幕",
-    "Horn": "吹号听回声",
-    "Drum": "太鼓加油",
-    "Gong": "敲锣吓一跳",
-    "Shades": "推墨镜",
-    "Ten": "给你十分",
-    "Clear": "击掌结算",
-    "Photo": "赶上合照",
-    "Bow": "鞠个躬",
-    "DozePeek": "趴着探头",
-    "Sleep": "打个盹",
-}
 _ENTER = {
     "Thinking": "ThinkingIn",
     "Waiting": "WaitingIn",
@@ -96,12 +49,6 @@ def validate_routine(shows, mode, show, interval):
         raise ValueError("请选择可用的常驻动作")
     if type(interval) is not int or not 5 <= interval <= 600:
         raise ValueError("间隔应为 5 到 600 秒")
-
-
-@dataclass(frozen=True, slots=True)
-class Frame:
-    clip: str
-    number: int
 
 
 def entry(goal):

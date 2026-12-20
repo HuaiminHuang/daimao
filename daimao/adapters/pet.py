@@ -13,12 +13,10 @@ from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 
-from ..release import SERIES, parse_album
+from ..contracts.codex import MANIFEST, MINI_MANIFEST, SHEET
+from ..release import parse_album
 
-SHEET = "spritesheet.webp"
-MANIFEST = dict(id="daimao", displayName=f"我呆呆的猫 {SERIES.upper()}", spritesheetPath=SHEET)
 LEGACY_MANIFEST = dict(MANIFEST, displayName="呆猫")
-MINI_MANIFEST = dict(MANIFEST, id="daimao-mini", spriteVersionNumber=3)
 MINI_COUNTS = (4,) * 9 + (8, 8) + (4,) * 6
 RECEIPT = ".daimao-v1.sha256"
 LIMITS = {"pet.json": 4096, SHEET: 32 * 1024 * 1024}

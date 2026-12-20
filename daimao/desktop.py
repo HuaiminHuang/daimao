@@ -13,12 +13,13 @@ from PIL import Image
 
 from . import preferences
 from .appearance import mat, tinted_png
-from .assets import SIZES, Album, data_home
+from .assets import SIZES, Album
 from .bounce import Flick
 from .listener import Listener
 from .motion import SHOWS, Director
 from .reactions import wording
 from .state import CodexSessions, tracker_for
+from .xdg import data_home
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")

@@ -6,23 +6,11 @@ from time import monotonic
 import cairo  # pyright: ignore[reportMissingImports]
 from gi.repository import GLib, Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
-from .motion import SHOWS, Director
-from .panel_widgets import caption, combo, label, line
-from .reactions import CHOICE_COUNTS, MAX_TEXT, MODES, STATES, Rule, candidates, decode_rules, wording
-from .state import CodexSessions
-
-
-def roles(view, transition):
-    parts = []
-    if view.hint:
-        parts.append(f"提示 #{view.hint} {STATES[view.state]}")
-    if view.actor:
-        parts.append(f"动作 #{view.actor}")
-    if view.link:
-        parts.append(f"跳转 #{view.link} ↗")
-    if transition:
-        parts.append("等待 180 毫秒" if transition == "delay" else "等待安全切点")
-    return "   ·   ".join(parts)
+from ..contracts.animation import SHOWS
+from ..motion import Director
+from ..reactions import CHOICE_COUNTS, MAX_TEXT, MODES, STATES, Rule, candidates, decode_rules, wording
+from ..state import CodexSessions
+from .widgets import caption, combo, label, line
 
 
 def _example(state, example):

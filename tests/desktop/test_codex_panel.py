@@ -78,7 +78,7 @@ class CodexPanel(unittest.TestCase):
         self.pet.open_panel("settings")
         editor = self.panel.editor
         editor.state.set_active_id("permission")
-        with patch("daimao.reaction_editor.monotonic", return_value=100) as clock:
+        with patch("daimao.panel.reaction_editor.monotonic", return_value=100) as clock:
             from gi.repository import GLib  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
             def advance(seconds):

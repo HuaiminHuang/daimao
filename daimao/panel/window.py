@@ -2,13 +2,13 @@
 
 from gi.repository import Gdk, GLib, Gtk, Pango  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
-from .appearance import SCENES, SKINS
-from .assets import SIZES
-from .motion import FPS, SHOWS
-from .panel_sessions import SessionList
-from .panel_widgets import caption, combo, label, line
-from .reaction_editor import ReactionEditor, roles
-from .state import CodexSessions
+from ..assets import SIZES
+from ..contracts.animation import FPS, SHOWS
+from ..preferences import SCENES, SKINS
+from ..state import CodexSessions
+from .reaction_editor import ReactionEditor
+from .sessions import SessionList, roles
+from .widgets import caption, combo, label, line
 
 MODES = {"random": "随机小动作", "idle": "纯待机", "loop": "连续循环", "interval": "间隔播放"}
 GROUPS = {
