@@ -113,7 +113,7 @@ python3 "$m/dsh_pack.py"
 - `VIEWER_BROWSER`：支持沙箱的 Chrome / Chromium 可执行文件路径，Node 需能加载 Playwright。
 
 ```sh
-python3 -B -m unittest discover -s blender/motion -v
+python3 -B -m unittest discover -s tests/blender -v
 ```
 
 另用完整角色包检查宿主切换和帧间隔，沿用上面的 `DAIMAO_ASSETS`：

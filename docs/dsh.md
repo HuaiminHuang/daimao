@@ -46,10 +46,10 @@ Web 组合的 `sessions` 服务来自 base 层。`daimao-observer` 在根层声�
 
 ```sh
 # 已构建的源码树，包含 apps/cli/lib/bin.js
-DSH_SOURCE=/path/to/deepseek-harness node --test tests/dsh-web.test.mjs
+DSH_SOURCE=/path/to/deepseek-harness node --test tests/adapters/dsh-web.test.mjs
 
 # 独立安装，目录下有 @deepseek-ai/dsh/lib/bin.js 及其依赖
-DSH_CLI_MODULES=/path/to/cli/node_modules node --test tests/dsh-web.test.mjs
+DSH_CLI_MODULES=/path/to/cli/node_modules node --test tests/adapters/dsh-web.test.mjs
 ```
 
 测试在 `TMPDIR` 下创建临时目录。Bubblewrap 只读挂载运行时和指定的程序目录，隔离主目录、网络、进程及 Web profile。不会继承用户凭据、打开浏览器或连接现有 Web 服务。隔离不可用时测试失败。Web 子进程绑定隔离网络内的 `127.0.0.1` 随机端口，未认证的 HTTP 请求应返回 `401`。
@@ -71,13 +71,13 @@ DSH_CLI_MODULES=/path/to/cli/node_modules node --test tests/dsh-web.test.mjs
 
 测试用本地模拟提供方驱动真实宿主：提交消息、执行测试工具、弹出 `ask_user_question`、在宿主中选择并提交、恢复处理、完成后回到空闲，并检查仍可输入草稿。这里的恢复指提交答案后继续同一轮。审批配对另有事件测试，不能据此推断所有版本的审批弹窗都已验证。
 
-- `tests/dsh-client.test.mjs`：Web 使用上面的源码或 CLI 入口，另需 `DAIMAO_UI_MODULES`（含 Playwright 的 `node_modules`）和 `DAIMAO_UI_CHROMIUM`（Chromium 可执行文件）。还覆盖安装包的自定义模型配置。
-- `tests/test_dsh_desktop_host.py`：通过 `DAIMAO_DSH_DESKTOP_ROOT` 指向准备好的 Linux 构建，`DAIMAO_DSH_DESKTOP_GUI=1` 启用 Electron 场景，同时核对观察器输出的会话、轮次、事件和序号。
-- `tests/dsh.test.mjs`、`tests/test_state.py` 覆盖问答分类、审批、并发、乱序和会话恢复；`tests/test_dsh.py`、`tests/test_dsh_entry.py` 覆盖安装撤销和偏好保护。未提供可选宿主环境时，跳过的测试不计入验收。
+- `tests/adapters/dsh-client.test.mjs`：Web 使用上面的源码或 CLI 入口，另需 `DAIMAO_UI_MODULES`（含 Playwright 的 `node_modules`）和 `DAIMAO_UI_CHROMIUM`（Chromium 可执行文件）。还覆盖安装包的自定义模型配置。
+- `tests/adapters/test_dsh_desktop_host.py`：通过 `DAIMAO_DSH_DESKTOP_ROOT` 指向准备好的 Linux 构建，`DAIMAO_DSH_DESKTOP_GUI=1` 启用 Electron 场景，同时核对观察器输出的会话、轮次、事件和序号。
+- `tests/adapters/dsh.test.mjs`、`tests/desktop/test_state.py` 覆盖问答分类、审批、并发、乱序和会话恢复；`tests/adapters/test_dsh.py`、`tests/adapters/test_dsh_entry.py` 覆盖安装撤销和偏好保护。未提供可选宿主环境时，跳过的测试不计入验收。
 
 ### 出错和中断后再发起一轮
 
-[Web 客户端测试](../tests/dsh-client.test.mjs)对每个入口分别运行工具问答和四轮恢复两个场景，各用一个全新的临时配置。按下节设置好环境变量后，可用 `node --test --test-name-pattern=recovers tests/dsh-client.test.mjs` 单独运行恢复场景。省略 `DAIMAO_DSH_GTK_ALBUM` 时只核对 Web。
+[Web 客户端测试](../tests/adapters/dsh-client.test.mjs)对每个入口分别运行工具问答和四轮恢复两个场景，各用一个全新的临时配置。按下节设置好环境变量后，可用 `node --test --test-name-pattern=recovers tests/adapters/dsh-client.test.mjs` 单独运行恢复场景。省略 `DAIMAO_DSH_GTK_ALBUM` 时只核对 Web。
 
 恢复场景在同一会话连续提交四次。每轮先看到托腮，结束后等到待机才提交下一轮。两个场景都在动作检查点读取画布，要求超过 1000 个完全不透明的像素，防止空画布只凭标签通过。恢复场景还记录期间出现过的结果状态和动作，防止把「误报成功后又回到待机」当作中断通过。
 
@@ -99,13 +99,13 @@ DSH_CLI_MODULES=/path/to/cli/node_modules \
 DAIMAO_UI_MODULES=/path/to/web/node_modules \
 DAIMAO_UI_CHROMIUM=/path/to/chrome \
 DAIMAO_DSH_GTK_ALBUM=/path/to/v0.5 \
-  node --test tests/dsh-client.test.mjs
+  node --test tests/adapters/dsh-client.test.mjs
 ```
 
-Web 客户端加载窗口内 UI 和观察器。测试在同一个临时运行目录启动[独立桌宠](../tests/dsh_companion.py)，使用私有 Xvfb 和 D-Bus。独立桌宠的任务信号全部来自观察器。工具问答场景只在网页输入和回答，每一步都等两个窗口分别出现对应动作：
+Web 客户端加载窗口内 UI 和观察器。测试在同一个临时运行目录启动[独立桌宠](../tests/adapters/dsh_companion.py)，使用私有 Xvfb 和 D-Bus。独立桌宠的任务信号全部来自观察器。工具问答场景只在网页输入和回答，每一步都等两个窗口分别出现对应动作：
 
 `待机 → 处理 → 踏步 → 变奏 → 等待回答 → 恢复处理 → 完成 → 待机`。
 
 Web 检查可见画布及当前动作；GTK 从 `after-paint` 记录轮次、动作和标签，区分「等待回答」与「需要确认」。第二次处理必须出现在回答之后。两个窗口有各自的刷新时钟，测试不要求逐帧同步。若缺少指定的素材或 GTK 依赖，已启用的这项检查会报错；只测 Web 时省略 `DAIMAO_DSH_GTK_ALBUM`。
 
-两种场景都用本地测试服务提供回复，每个场景只有一个主会话。双窗口联测无法判断个人模型的连通性。多会话竞争另见[事件测试](../tests/test_state.py)。
+两种场景都用本地测试服务提供回复，每个场景只有一个主会话。双窗口联测无法判断个人模型的连通性。多会话竞争另见[事件测试](../tests/desktop/test_state.py)。

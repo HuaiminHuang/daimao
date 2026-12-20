@@ -1,6 +1,6 @@
 # GTK 正式素材验收
 
-在仓库根目录运行。[验收脚本](../tests/test_gtk_album.py)固定读取
+在仓库根目录运行。[验收脚本](../tests/desktop/test_gtk_album.py)固定读取
 `blender/local/v0.5/manifest.json` 和 `frames/动作名/0001.png` 起的完整序列。
 [V0.5 清单](../daimao/albums/v0.5.json)含 65 段、7286 帧，30 fps，768×768 RGBA。
 脚本核对动作名、逐段帧数和所有 PNG 的头尾，窗口只抽样播放。要逐帧解码并检查透明通道和构图，另跑
@@ -11,7 +11,7 @@
 
 ```sh
 out=$(mktemp -d)
-DAIMAO_GTK_ALBUM=1 DAIMAO_GTK_SHEET="$out/gtk.png" python3 -IB tests/test_gtk_album.py
+DAIMAO_GTK_ALBUM=1 DAIMAO_GTK_SHEET="$out/gtk.png" python3 -IB tests/desktop/test_gtk_album.py
 printf '%s\n' "$out/gtk.png"
 ```
 
@@ -25,14 +25,14 @@ Xvfb 和私有 D-Bus，使用临时 HOME 和独立运行目录，每个缩放限
 
 ## 逐项点播与唤醒
 
-要检查任务面板里的每一项，给[面板测试](../tests/test_panel.py)单独设置 `DAIMAO_GTK_PLAYLIST`，指向含清单和完整 PNG 的素材目录。**只在隔离的 Xvfb 上运行**。下面的命令为两个倍率分别创建虚拟屏幕和私有 D-Bus；测试用临时目录保存偏好，不接入助手。
+要检查任务面板里的每一项，给[面板测试](../tests/desktop/test_panel.py)单独设置 `DAIMAO_GTK_PLAYLIST`，指向含清单和完整 PNG 的素材目录。**只在隔离的 Xvfb 上运行**。下面的命令为两个倍率分别创建虚拟屏幕和私有 D-Bus；测试用临时目录保存偏好，不接入助手。
 
 ```sh
 for scale in 1 2; do
   DAIMAO_XVFB=1 GDK_BACKEND=x11 GDK_SCALE="$scale" \
   DAIMAO_GTK_PLAYLIST="$PWD/blender/local/v0.5" \
     xvfb-run -a -s '-screen 0 2560x1800x24 -nolisten tcp' dbus-run-session -- \
-    python3 -B -m unittest discover -s tests -p test_panel.py -k PlaylistTest -v || exit 1
+    python3 -B -m unittest discover -s tests/desktop -p test_panel.py -k PlaylistTest -v || exit 1
 done
 ```
 
@@ -44,13 +44,13 @@ done
 
 执行 `bin/daimao install desktop` 后，应用菜单「呆猫」的「跟随 Codex（高清大图）」使用完整 PNG 序列，等效于 `bin/daimao run --source codex --size 280`。普通「跟随 Codex」不指定大小。V0.4 到 V0.5 可[更新同一受管菜单](versions.md#选择素材)。
 
-`tests/test_cli.py` 检查菜单参数和旧入口卸载；`tests/test_session.py` 检查已运行的窗口切换到 280 逻辑像素后，实际宽度为 `280 × GDK_SCALE`。正式素材检查在 280、384 px 下对照原帧和低分辨率放大样本，拼图和两轮帧率测量覆盖 240、384 px。
+`tests/release/test_cli.py` 检查菜单参数和旧入口卸载；`tests/desktop/test_session.py` 检查已运行的窗口切换到 280 逻辑像素后，实际宽度为 `280 × GDK_SCALE`。正式素材检查在 280、384 px 下对照原帧和低分辨率放大样本，拼图和两轮帧率测量覆盖 240、384 px。
 
 ### 重复打开任务面板
 
 通过应用菜单或 `bin/daimao run --settings` 再次打开面板时，新进程先逐帧核对 PNG 头尾，再通知已有窗口。快速检查每帧读取 26 字节的文件头和 12 字节的结尾。在支持 `POSIX_FADV_RANDOM` 的文件系统上，还会提示内核关闭顺序预读。系统不支持时照常校验。`check --full` 仍会逐帧解码。
 
-用 V0.5 正式素材复测[单实例测试](../tests/test_session.py)：在 2× 虚拟屏幕、555 MiB 内存上限下，首次启动后连续调整尺寸、点播、两次打开面板和切换来源。优化前，单次快速检查在该环境读盘约 1.4 GiB，整组超过 24 秒。优化后，原测试用时约 2.75 秒。时间受文件缓存、存储设备和系统负载影响。[合成测试](../tests/test_release.py)用 Linux 进程读取计数检查传给程序的数据量，另在文件系统拒绝预读提示时验证损坏的首尾仍能被检出。
+用 V0.5 正式素材复测[单实例测试](../tests/desktop/test_session.py)：在 2× 虚拟屏幕、555 MiB 内存上限下，首次启动后连续调整尺寸、点播、两次打开面板和切换来源。优化前，单次快速检查在该环境读盘约 1.4 GiB，整组超过 24 秒。优化后，原测试用时约 2.75 秒。时间受文件缓存、存储设备和系统负载影响。[合成测试](../tests/release/test_release.py)用 Linux 进程读取计数检查传给程序的数据量，另在文件系统拒绝预读提示时验证损坏的首尾仍能被检出。
 
 ## V0.5 实测
 

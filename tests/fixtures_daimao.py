@@ -5,7 +5,53 @@ import os
 from pathlib import Path
 
 from PIL import Image, ImageDraw
-from test_motion import LENGTHS
+
+# Independent fixture: frame indices are one-based on disk.
+LENGTHS = {
+    "Idle": 150,
+    "Look": 78,
+    "ThinkingIn": 18,
+    "Thinking": 75,
+    "ThinkingOut": 14,
+    "WorkIn": 8,
+    "Working": 32,
+    "WorkOut": 8,
+    "WaitingIn": 15,
+    "Waiting": 75,
+    "WaitingOut": 13,
+    "Done": 60,
+    "SideIn": 30,
+    "SideRun": 30,
+    "SideLook": 65,
+    "SideOut": 35,
+    "Shades": 75,
+    "Walk": 30,
+    "Wave": 55,
+    "Caught": 55,
+    "Pet": 48,
+    "DragIn": 19,
+    "Drag": 40,
+    "DragOut": 33,
+    "Error": 70,
+    "Gong": 78,
+    "Drum": 100,
+    "Ten": 75,
+    "Clear": 90,
+    "Photo": 120,
+    "SleepIn": 105,
+    "Sleep": 105,
+    "SleepOut": 85,
+    "Bow": 83,
+    "Listen": 54,
+    "Rub": 66,
+    "Peekaboo": 78,
+    "Dance": 120,
+    "FoxtailIdle": 56,
+    "Foxtail": 150,
+    "Flutter": 150,
+    "Groove": 32,
+    "WorkLand": 8,
+}
 
 
 def dsh_sheet(root: Path, missing=-1):

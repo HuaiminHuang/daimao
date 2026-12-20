@@ -28,6 +28,8 @@ def check(path, mode, oid):
     if (set(p.parts) & PRIVATE or p.is_relative_to("blender/local")
             or p.name.startswith((".credentials", ".env"))):
         return "本地配置或素材目录"
+    if (p.match("test_*.py") or p.match("*.test.mjs")) and (p.parts[0] != "tests" or len(p.parts) != 3):
+        return "测试请放在 tests/模块名/ 下"
     if p.suffix not in TEXT and (p.suffix or (mode != "100755" and p.name not in {".gitignore", "license"})):
         return "未登记的文件类型"
     if int(git("cat-file", "-s", oid)) > 1024 * 1024:

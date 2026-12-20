@@ -9,7 +9,7 @@ Linux、Python 3.10+，在仓库根目录执行：
 ```sh
 python3 -IB scripts/adapter-demo codex
 python3 -IB scripts/adapter-demo dsh
-python3 -B -m unittest discover -s tests -p test_adapter_demo.py
+python3 -B -m unittest discover -s tests/adapters -p test_adapter_demo.py
 ```
 
 每次在 `/tmp` 下新建私有临时目录，在演示进程内设置绝对 `XDG_RUNTIME_DIR`，只连接自己创建的 `daimao/events.sock`，退出时清理。忽略外部 `TMPDIR` 和已有桌宠的运行目录。演示只读公开动作清单，使用模拟时钟，不启动 GTK、Codex、DSH 或模型，不需账号、素材和安装步骤。它从 **v1 合成报文** 开始，经过真实 `Listener → Tracker → Director`；宿主回调到报文的映射由下文的适配器测试覆盖。
@@ -54,9 +54,9 @@ Python 适配器集中在 [`daimao/adapters/`](../daimao/adapters/)，新代码�
 快速检查现有发送端（Node.js 22+；清空选测变量，避免进入真实宿主测试）：
 
 ```sh
-env -i PATH="$PATH" LANG=C.UTF-8 python3 -B -m unittest discover -s tests -p test_codex.py
-env -i PATH="$PATH" LANG=C.UTF-8 python3 -B -m unittest discover -s tests -p test_adapter_layout.py
-env -i PATH="$PATH" LANG=C.UTF-8 node --test tests/dsh.test.mjs tests/dsh-ui.test.mjs
+env -i PATH="$PATH" LANG=C.UTF-8 python3 -B -m unittest discover -s tests/adapters -p test_codex.py
+env -i PATH="$PATH" LANG=C.UTF-8 python3 -B -m unittest discover -s tests/adapters -p test_adapter_layout.py
+env -i PATH="$PATH" LANG=C.UTF-8 node --test tests/adapters/dsh.test.mjs tests/adapters/dsh-ui.test.mjs
 ```
 
 安装边界和选测环境见 [Codex Hooks](codex.md)、[DSH Observer](dsh.md) 和[测试说明](testing.md)。

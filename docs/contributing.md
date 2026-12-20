@@ -13,7 +13,7 @@
 ## 公开检查依赖
 
 - Linux、Bash、Git、Python 3.10+、PyYAML 和支持 WebP 的 Pillow；临时目录需支持硬链接和 Unix 套接字。
-- Ruff、Microsoft Pyright、Node.js 22+ 与 npm。Pyright 按 Python 3.10 检查 `daimao`、`scripts`、`tests` 下的 Python 文件。保留缺失导入诊断；GTK、GI、Cairo 等动态绑定和终端选测依赖 `pexpect` 的例外仅限对应导入行。
+- Ruff、Microsoft Pyright、Node.js 22+ 与 npm。Pyright 按 Python 3.10 检查 `daimao`、`scripts`、`tests` 根目录及 `tests/adapters`、`tests/desktop`、`tests/release` 下的 Python 文件；`tests/blender` 仅检查启动器测试 `test_studio.py`。保留缺失导入诊断；GTK、GI、Cairo 等动态绑定和终端选测依赖 `pexpect` 的例外仅限对应导入行。
 - `ffmpeg`（支持 `libvpx-vp9`）和 `ffprobe`。CI 使用 Ubuntu 24.04 的 `ffmpeg` 软件包。已有两者时，在仓库根目录执行以下命令，临时安装其余检查工具：
 
 ```bash
@@ -26,7 +26,7 @@ export PATH="$tools/node_modules/.bin:$PATH"
 scripts/check-public
 ```
 
-`scripts/check-public` 使用临时 `HOME` 和清空选测开关的环境，依次运行 Ruff、Pyright、Python 主套件、合成媒体测试和 Node 测试。缺少依赖会报错；任一组失败，脚本在收集各组结果后返回非零。日志中的 `skipped` 是未执行项，不能计入通过数。公开检查无需登录、真实宿主、Blender 或角色素材。分组命令和选测条件见[测试说明](testing.md)。
+`scripts/check-public` 使用临时 `HOME` 和清空选测开关的环境，依次运行 Ruff、Pyright、Python 测试（含合成媒体）和 Node 测试。缺少依赖会报错；任一组失败，脚本在收集各组结果后返回非零。日志中的 `skipped` 是未执行项，不能计入通过数。公开检查无需登录、真实宿主、Blender 或角色素材。分组命令和选测条件见[测试说明](testing.md)。
 
 [CI](../.github/workflows/ci.yml) 在面向 `main` 的 PR 和推送到 `main` 时运行同一入口。依赖更新由 Dependabot 每周仅检查 GitHub Actions；合并更新前核对官方版本和完整提交 SHA。
 

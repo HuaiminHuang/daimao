@@ -103,11 +103,11 @@ python3 blender/motion/codex_sheet.py --mini
 
 ## 可选：复现未登录启动测试
 
-[桌面测试](../tests/test_codex_desktop.py)的 GUI 部分默认跳过。启用后会启动真实的 `/usr/lib/chatgpt/ChatGPT`，通过 `LOCAL_ROOT` 从 `blender/local/v0.5/codex/daimao-mini/` 复制图集，不读取 `DAIMAO_ASSETS`。须事先备齐两个导出文件。需要 `prlimit`、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool`、系统 Python 3 和支持 X11 的 Pillow。在仓库根目录执行：
+[桌面测试](../tests/adapters/test_codex_desktop.py)的 GUI 部分默认跳过。启用后会启动真实的 `/usr/lib/chatgpt/ChatGPT`，通过 `LOCAL_ROOT` 从 `blender/local/v0.5/codex/daimao-mini/` 复制图集，不读取 `DAIMAO_ASSETS`。须事先备齐两个导出文件。需要 `prlimit`、`dbus-run-session`、`xvfb-run`、`xauth`、`xdotool`、系统 Python 3 和支持 X11 的 Pillow。在仓库根目录执行：
 
 ```sh
 out=$(mktemp -d) &&
-TMPDIR="$out" DAIMAO_CODEX_DESKTOP_OUTPUT="$out" python3 -B -m unittest discover -v -s tests -p test_codex_desktop.py
+TMPDIR="$out" DAIMAO_CODEX_DESKTOP_OUTPUT="$out" python3 -B -m unittest discover -v -s tests/adapters -p test_codex_desktop.py
 ```
 
 测试使用临时 `HOME`、`CODEX_HOME`、XDG 目录、浏览器数据目录、独立 D-Bus 会话和 Xvfb 虚拟屏幕。`TMPDIR` 宜用较短的路径，以免 Chromium 创建的 Unix 套接字超出长度限制。`DAIMAO_CODEX_DESKTOP_OUTPUT` 只用于保存截图。测试限制代理和域名解析，但仍使用当前系统用户，未隔离文件系统和网络命名空间，无法保证所有子进程断网。

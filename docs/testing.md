@@ -33,22 +33,21 @@
 
 ## 只有公开源码
 
-一次跑完公开检查：按[贡献指南](contributing.md#公开检查依赖)准备工具，在仓库根目录执行 [`scripts/check-public`](../scripts/check-public)。它会运行 Ruff、Pyright 和下列三组测试。Git 检出的仓库还会检查索引中的公开文件。解压源码包在本机运行时会跳过索引检查；`CI=true` 时缺少 Git 检出会报错。
+一次跑完公开检查：按[贡献指南](contributing.md#公开检查依赖)准备工具，在仓库根目录执行 [`scripts/check-public`](../scripts/check-public)。它会运行 Ruff、Pyright 和下列两组测试。Git 检出的仓库还会检查索引中的公开文件。解压源码包在本机运行时会跳过索引检查；`CI=true` 时缺少 Git 检出会报错。
 
 只想分组运行测试时，准备 Python 3.10+、PyYAML、支持 WebP 的 Pillow（建议 10+）、Node.js 22+。动作与媒体测试还需要 `ffmpeg` 和 `ffprobe`，FFmpeg 需支持 `libvpx-vp9`。临时目录应支持硬链接和 Unix 套接字。
 
 下面用 `env -i` 只保留命令搜索路径、主目录和语言设置，避免继承选测开关。无需私人素材、助手账号、桌面会话或 Blender。
 
 ```sh
-# 桌宠逻辑、状态协议、安装与撤销、合成 PNG 和图集
-env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 python3 -B -m unittest discover -s tests -v
+# 全部 Python 测试，含动作、合成图集和透明视频
+env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 python3 -B -m unittest discover -s tests -t . -v
 
 # DSH 观察器和 UI 插槽注册
-env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 node --test tests/*.test.mjs
-
-# 动作清单、衔接、图集导出、合成透明视频与评审页
-env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 python3 -B -m unittest discover -s blender/motion -v
+env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 node --test --test-concurrency=1 tests/*/*.test.mjs
 ```
+
+只跑一个模块时，将 `-s tests` 换成 `-s tests/desktop`（桌宠和会话）、`-s tests/adapters`（助手接入）、`-s tests/release`（命令行、安装和发布）或 `-s tests/blender`（动作和媒体）。单文件示例：`python3 -B -m unittest tests/blender/test_ball.py`、`node --test tests/adapters/dsh.test.mjs`。新增 Python 测试目录时保留 `__init__.py`，以便 `unittest` 递归发现。
 
 [合成素材](../tests/fixtures_daimao.py)用几何图形模拟帧序列和图集。`test_studio.py` 用临时脚本检查启动参数。输出中的 `skipped` 或 `SKIP` 表示该项没有运行；默认测试无法判断正式角色的造型、动作观感或真实客户端表现。
 
@@ -58,16 +57,16 @@ env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 python3 -B -m unittest discover -s
 
 ```sh
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
-  python3 -B -m unittest discover -s tests -p test_desktop.py -v
+  python3 -B -m unittest discover -s tests/desktop -p test_desktop.py -v
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a \
-  python3 -B -m unittest discover -s tests -p test_session.py -v
+  python3 -B -m unittest discover -s tests/desktop -p test_session.py -v
 DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
-  python3 -B -m unittest discover -s tests -p test_panel.py -v
+  python3 -B -m unittest discover -s tests/desktop -p test_panel.py -v
 ```
 
 第二项自行创建私有 D-Bus，检查重复启动能否控制已有窗口。可给这一条另加 `DAIMAO_TEST_ALBUM=/绝对路径/到/v0.5`。第三项检查任务面板、搜索和常驻。Codex 多会话用合成事件和临时 SQLite 索引验证，点击测试在 GTK 调用系统打开链接的边界核对目标，避免唤起个人客户端。各组可用 `GDK_SCALE=1` 和 `GDK_SCALE=2` 分别验证；大倍率下给 `xvfb-run` 加 `-s '-screen 0 2560x1800x24 -nolisten tcp'`。有完整本地素材时，另用 `bin/daimao check --full --assets /绝对路径/到/v0.5` 检查全部 PNG。
 
-正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.5`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。另用 `DAIMAO_GTK_PLAYLIST` 指向完整的 V0.5 或 V0.4 目录，检查[逐项点播与唤醒](gtk-checks.md#逐项点播与唤醒)。
+正式 GTK 截图与输入区域检查固定读取仓库内 `blender/local/v0.5`。按 [GTK 检查](gtk-checks.md)备齐依赖后运行 `DAIMAO_GTK_ALBUM=1 python3 -IB tests/desktop/test_gtk_album.py`。可用 `DAIMAO_GTK_SHEET` 指定尚不存在的拼图文件。另用 `DAIMAO_GTK_PLAYLIST` 指向完整的 V0.5 或 V0.4 目录，检查[逐项点播与唤醒](gtk-checks.md#逐项点播与唤醒)。
 
 ## 选测：真实宿主与图集
 
@@ -75,10 +74,10 @@ DAIMAO_XVFB=1 GDK_BACKEND=x11 xvfb-run -a dbus-run-session -- \
 
 ```sh
 DAIMAO_CODEX_BIN=/绝对路径/到/codex \
-  python3 -B -m unittest discover -s tests -p test_codex_host.py -v
+  python3 -B -m unittest discover -s tests/adapters -p test_codex_host.py -v
 ```
 
-其他 Python 项替换上面的变量和文件名；Node 项运行 `node --test tests/文件名`。路径使用绝对路径。涉及 `bwrap` 的测试需 Bubblewrap 和可用的 Linux 用户命名空间。真实 GUI 测试可能启动浏览器或 Electron，临时配置不能保证断网。请用隔离环境，保留沙箱，勿提供个人登录信息或公开本地截图。
+其他 Python 项替换上面的变量和文件名；Node 项运行 `node --test tests/adapters/文件名`。路径使用绝对路径。涉及 `bwrap` 的测试需 Bubblewrap 和可用的 Linux 用户命名空间。真实 GUI 测试可能启动浏览器或 Electron，临时配置不能保证断网。请用隔离环境，保留沙箱，勿提供个人登录信息或公开本地截图。
 
 | 测试文件 | 启用条件与范围 |
 |---|---|
@@ -96,7 +95,7 @@ DAIMAO_CODEX_BIN=/绝对路径/到/codex \
 
 ## 选测：制作与评审工具
 
-用 `python3 -B -m unittest discover -s blender/motion -p test_viewer.py -v` 单独运行评审页测试。按需在命令前设置相应变量，并替换文件名：
+用 `python3 -B -m unittest discover -s tests/blender -p test_viewer.py -v` 单独运行评审页测试。按需在命令前设置相应变量，并替换文件名：
 
 - `test_viewer.py`：`VIEWER_BROWSER` 指向支持沙箱的 Chromium，Node 需能加载 Playwright。合成短片用 `--from-first-frame` 等待第 0 帧回调，再原速播放。正式视频另用 `node blender/motion/check_viewer.cjs` 检查点击后的直接起播；两种方式和判断条件见[离线评审](viewer.md#验证)。
 - `test_host_smoke.py`：`DAIMAO_PET_HOST` 指向已准备好的第三方 dsh-pet 环境，使用合成视频。它与 DeepSeek Harness 的 Observer 是两套入口。

@@ -25,7 +25,7 @@ for name in ("Toss", "Fumble", "Nibble"):
         p = sample(f)
         print(f"{f + 1:>3}  {title}  眨眼 {p.get('blink', 0):.2f}")
 PY
-python3 -B -m unittest discover -s blender/motion -p test_ball.py
+python3 -B -m unittest discover -s tests/blender -p test_ball.py
 ```
 
 旧动作有一部分由 [score.retime](../blender/motion/score.py) 把 24 Hz 的原始时标换成 30 Hz。给它们补标记或修改 `pulse` 前先看模块引入的函数：[side.pulse](../blender/motion/side.py) 接收四个时间点，`rest.pulse` 的最后一个参数表示停留量。

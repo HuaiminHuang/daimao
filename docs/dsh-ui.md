@@ -48,12 +48,12 @@ Web 和 Desktop 共用 `web` Client。`shell.overlay` 在右下角常驻一张�
 ```sh
 work=$(mktemp -d)
 HOME="$work" TMPDIR="$work" DAIMAO_UI_MODULES=/path/to/node_modules \
-  DAIMAO_UI_CHROMIUM=/path/to/chrome xvfb-run -a node --test tests/dsh-ui.test.mjs
+  DAIMAO_UI_CHROMIUM=/path/to/chrome xvfb-run -a node --test tests/adapters/dsh-ui.test.mjs
 ```
 
 未设置 `DAIMAO_UI_MODULES` 时仅测试包和插槽注册。浏览器测试默认读取本地 V0.5 图集，可用 `DAIMAO_ASSETS` 指向隔离素材目录。测试在父层设置 `pixelated` 后检查画布计算样式仍为 `auto`，要求待机每秒可见变化次数大于 26 且不超过 32。另检查输入焦点、点击穿透、跨会话隔离、卸载及延迟解码后的释放。
 
-[画布测试](../tests/dsh-ui.test.mjs)分两步看落脚和衔接：
+[画布测试](../tests/adapters/dsh-ui.test.mjs)分两步看落脚和衔接：
 
 1. **按实际时钟播放**。连续执行到第二次 `Groove`，提交等待状态。第 16 帧落脚后应完整播放 `WorkOut`，再转入抱爪。
 2. **逐帧推进**。检查长时间待机和结果动作，再从 `Working` 第 6 帧切到等待。应走完第 7–16 帧，接 `WorkLand` 全部 8 帧。抱爪结束后检查完整的出错动作和返回待机。

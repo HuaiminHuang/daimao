@@ -5,6 +5,9 @@ extend-exclude = ["blender/local", ".local-blender", "review-local", "tiki-pet-2
 [lint]
 select = ["E4", "E7", "E9", "F", "I", "B023"]
 
+[lint.isort]
+known-first-party = ["tests"]
+
 [lint.per-file-ignores]
 # Blender's --python launcher needs the source folder on sys.path first.
 "blender/motion/build.py" = ["E402"]

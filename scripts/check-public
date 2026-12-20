@@ -40,8 +40,9 @@ else
     echo "源码压缩包没有 Git 索引，跳过公开文件检查"
 fi
 check ruff check --no-cache --config ruff.toml .
-check pyright --pythonversion 3.10 daimao scripts tests
-check python3 -B -m unittest discover -s tests -v
-check python3 -B -m unittest discover -s blender/motion -v
-check node --test --test-concurrency=1 tests/*.test.mjs
+# The studio wrapper is checked separately from Blender's dynamic motion scripts.
+check pyright --pythonversion 3.10 daimao scripts tests/*.py tests/adapters tests/desktop tests/release \
+    tests/blender/test_studio.py
+check python3 -B -m unittest discover -s tests -t . -v
+check node --test --test-concurrency=1 tests/*/*.test.mjs
 exit "$failed"

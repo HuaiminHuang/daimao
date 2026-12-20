@@ -70,7 +70,7 @@ python3 blender/motion/codex_sheet.py --mini
 ## 验证
 
 ```sh
-python3 blender/motion/test_viewer.py -v
+python3 -B -m unittest tests/blender/test_viewer.py -v
 node blender/motion/check_viewer.cjs
 node blender/motion/check_viewer.cjs --from-first-frame
 ```
@@ -107,7 +107,7 @@ python3 -B blender/motion/host_smoke.py "${DAIMAO_ASSETS:-blender/local/v0.5}/ds
 | 纯黑背景 RGB 均差 | 5.0 | 3.333 | 旋伞 `Parasol` 第 60 帧 |
 | 纯白背景 RGB 均差 | 5.0 | 3.344 | 旋伞 `Parasol` 第 60 帧 |
 
-颜色对照是本次导出时的额外检查。`webm.py` 自动检查透明度和底边；用合成水滴复现的重试测试见 [`test_webm.py`](../blender/motion/test_webm.py)。
+颜色对照是本次导出时的额外检查。`webm.py` 自动检查透明度和底边；用合成水滴复现的重试测试见 [`test_webm.py`](../tests/blender/test_webm.py)。
 
 ### 串播与接缝
 
@@ -119,7 +119,7 @@ Chrome 156.0.8078.47 离线打开正式页面，逐个点击 24 段中的 129 �
 
 **换片时的首帧**。另将同一条正式轨道直接启动八次，每次只跟踪前八帧。两次完整，五次从第 1 帧才收到回调，另一次缺第 3 帧且浏览器报掉帧。首个回调的 `presentedFrames` 已为 2 时，浏览器已向合成器提交两帧，无法据此断定第一帧是否显示在屏幕上。
 
-**合成短片单独计数**。[短片测试](../blender/motion/test_viewer.py)把 29 帧的色块片段连续播放三遍。两次完整媒体套件都只在此项失败。初次运行时，Chrome 记录总帧数 87、画面回调 86，掉帧计数 1，最大间隔 60 毫秒。第二次从第 1 帧才收到回调，掉帧计数为 0。独立回解确认 87 帧与原片重复三次逐帧一致，时间戳、透明通道和三个起始关键帧均正确。
+**合成短片单独计数**。[短片测试](../tests/blender/test_viewer.py)把 29 帧的色块片段连续播放三遍。两次完整媒体套件都只在此项失败。初次运行时，Chrome 记录总帧数 87、画面回调 86，掉帧计数 1，最大间隔 60 毫秒。第二次从第 1 帧才收到回调，掉帧计数为 0。独立回解确认 87 帧与原片重复三次逐帧一致，时间戳、透明通道和三个起始关键帧均正确。
 
 另用同一文件做 20 次 `--from-first-frame` 检查。每次都收到第 0–86 帧和两个切点，最大间隔 63.1 毫秒。19 次通过，一次浏览器报告掉帧 1，仍判失败。判断播放是否流畅时要同时核对回调、间隔和掉帧计数。
 

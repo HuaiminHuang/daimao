@@ -89,7 +89,7 @@ python3 -m daimao uninstall codex
 
 ## V0.5 隔离联测
 
-分别在两个原生程序的临时配置里运行[宿主测试](../tests/test_codex_host.py)。App Server 的 `hooks/list` 都列出了 11 项已启用、未信任的命令。逐项用合成报文调用这些命令，监听端都收到预期事件。卸载后重新启动 App Server，两边的列表都为空。
+分别在两个原生程序的临时配置里运行[宿主测试](../tests/adapters/test_codex_host.py)。App Server 的 `hooks/list` 都列出了 11 项已启用、未信任的命令。逐项用合成报文调用这些命令，监听端都收到预期事件。卸载后重新启动 App Server，两边的列表都为空。
 
 在 Linux 隔离环境中，用临时 `CODEX_HOME`、本地模拟回复和 V0.5 素材，同时观察原生终端发送的图像和独立窗口实际绘制的姿势。分别运行 Codex CLI 0.177.4 和桌面内置 Codex 0.177.3，每版六轮。每轮开始时 11 项均未信任；需要事件的轮次只在临时配置里核对并信任测试脚本。
 
@@ -108,6 +108,6 @@ python3 -m daimao uninstall codex
 
 ## V0.4 隔离验收记录
 
-[宿主测试](../tests/test_codex_host.py) 在临时环境中分别运行 Codex CLI 0.177.4 和桌面内置 Codex 0.177.3 的 App Server。两者的 `hooks/list` 均识别全部 11 项，状态为启用、未信任。测试逐条调用返回的命令，输入模拟事件，本机监听端收到预期信号；卸载后重启 App Server，列表为空。
+[宿主测试](../tests/adapters/test_codex_host.py) 在临时环境中分别运行 Codex CLI 0.177.4 和桌面内置 Codex 0.177.3 的 App Server。两者的 `hooks/list` 均识别全部 11 项，状态为启用、未信任。测试逐条调用返回的命令，输入模拟事件，本机监听端收到预期信号；卸载后重启 App Server，列表为空。
 
 测试未触发真实对话，也未授予个人信任。它只覆盖处理器登记、模拟事件传递和卸载。V0.4 角色随真实会话的表现仍待复验；实际使用前须由本人在 `/hooks` 审核并决定是否信任。
