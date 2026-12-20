@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     function animate(canvas, sheet) {
       const ctx = canvas.getContext('2d')
       const { width, height } = canvas
-      const { columns, offsets, next, still } = film
+      const { columns, offsets, next, still, workCycle, workDelayMs } = film
       const clips = Object.keys(offsets).reverse()
       const reduced = matchMedia('(prefers-reduced-motion: reduce)')
       const step = 1000 / film.fps
@@ -59,8 +59,11 @@ window.__ModuleLoader__.load({
             else if (!['WorkIn', 'Working', 'Groove'].includes(canvas.dataset.clip)) target = 'idle'
           }
           let dest = next[target][frame]
-          if (dest === offsets.Working && ++workLoops === 3) dest = offsets.Groove
-          if (dest === offsets.Groove || target !== 'working') workLoops = 0
+          // Count completed laps, even when a request clears before a foot plant.
+          if (dest === offsets.Working) {
+            workLoops = canvas.dataset.clip === 'WorkIn' ? 0 : (workLoops + 1) % workCycle.length
+            dest = workCycle[workLoops]
+          }
           // Count only complete Idle wraps. A suspended tab accumulates no debt.
           if (goal === 'idle' && dest === offsets.Idle && canvas.dataset.clip === 'Idle'
             && --breaths === 0) dest = variation()
@@ -78,12 +81,11 @@ window.__ModuleLoader__.load({
         // unplayed result only while the same turn is still selected.
         const sameTurn = session === id && turn === currentTurn
         if (sameTurn && action === 'idle' && !reduced.matches && (goal === 'done' || goal === 'error')) return
-        if (!sameTurn) workLoops = 0
         session = id
         turn = currentTurn
         goal = action
         breaths = interval()
-        if (goal === 'working') toolAfter = performance.now() + 180
+        if (goal === 'working') toolAfter = performance.now() + workDelayMs
         if (reduced.matches) paint(still[goal])
       }
 

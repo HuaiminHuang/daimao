@@ -6,6 +6,8 @@ from random import choice, uniform
 from .state import View
 
 FPS = 30
+WORK_DELAY_MS = 180
+WORK_CYCLE = ("Working", "Working", "Groove")
 SHOWS = {
     "Pet": "摸摸头",
     "Caught": "偷看被发现",
@@ -171,6 +173,7 @@ class Director:
         self._pending_result = None
         self._finished = None
         self._work_since = None
+        self._worker = None
         self._laps = 0
         self._sleep = False
         self._recent = ()
@@ -208,9 +211,12 @@ class Director:
         new_turn = self._serial != view.serial
         self._serial = view.serial
         activity = view.activity or view.state
-        # The aggregate can change its leading thread during uninterrupted work.
-        if activity != "working" or (new_turn and view.activity is None):
+        # A handoff between threads keeps the delay. A new turn in the same
+        # thread starts over, even if another thread owns the visible hint.
+        worker = view.worker or (0, view.serial)
+        if activity != "working" or (self._worker and self._worker[0] == worker[0] and self._worker != worker):
             self._work_since = None
+        self._worker = worker
         if new_turn or view.state != "idle":
             self._pending_result = None
         if view.state != "idle" or self.dragging:
@@ -223,7 +229,7 @@ class Director:
             if self._work_since is None:
                 self._work_since = now
             # The status text already changed; spare a short command a wind-up.
-            if now - self._work_since >= 0.18 or self._clip in ("WorkIn", "Working", "Groove"):
+            if now - self._work_since >= WORK_DELAY_MS / 1000 or self._clip in ("WorkIn", "Working", "Groove"):
                 return "Working"
             return "Thinking" if self._clip in ("Thinking", "ThinkingIn") else "Idle"
         if activity == "thinking":
@@ -287,9 +293,8 @@ class Director:
         pose = next_pose(clip, self._index, self.lengths[clip], goal)
         if pose is not None:
             if pose == ("Working", 0):
-                self._laps = self._laps + 1 if clip == "Working" else 0
-                if self._laps == 2:
-                    pose = ("Groove", 0)
+                self._laps = 0 if clip == "WorkIn" else (self._laps + 1) % len(WORK_CYCLE)
+                pose = (WORK_CYCLE[self._laps], 0)
             self._clip, self._index = pose
         elif clip in _PROFILE[:-1]:
             urgent = self.dragging or view.state != "idle" or self._pending_result is not None

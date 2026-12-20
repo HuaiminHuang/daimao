@@ -111,6 +111,8 @@ class View:
     activity: str | None = None
     rows: tuple[SessionRow, ...] = ()
     link: int | None = None
+    # Local session number and turn serial, independent of the visible hint.
+    worker: tuple[int, int] | None = None
 
     def thread_ids(self) -> dict[int, str]:
         return {row.number: row.thread for row in self.rows if row.thread}
@@ -396,6 +398,7 @@ class CodexSessions:
         rows = []
         lead = notice = stop = None
         activity = None
+        worker = None
         active = 0
         for session, slot in self._sessions.items():
             slot.refresh(now)
@@ -404,8 +407,11 @@ class CodexSessions:
             rows.append(row)
             if busy:
                 active += 1
-                if slot.state == "working" or (slot.state == "thinking" and not activity):
-                    activity = slot.state
+                if slot.state == "working" and worker is None:
+                    worker = slot.number, slot.serial
+                    activity = "working"
+                elif slot.state == "thinking" and not activity:
+                    activity = "thinking"
                 if lead is None or _PRIORITY[slot.state] > _PRIORITY[lead.state]:
                     lead = slot
             elif slot.state == "stopping" and slot.uri:
@@ -428,8 +434,8 @@ class CodexSessions:
             if lead:
                 short = {"permission": "可能需确认", "working": "执行中", "thinking": "处理中"}
                 label = f"{label} · {active}会话 · {short[lead.state]}"
-        return View(chosen.state, label, chosen.serial, self._connected, activity, ordered,
-                    stop.number if stop else None)
+        return View(chosen.state, label, chosen.serial, self._connected, activity,
+                    rows=ordered, link=stop.number if stop else None, worker=worker)
 
 
 def tracker_for(source: str) -> Tracker | CodexSessions:

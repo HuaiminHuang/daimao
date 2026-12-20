@@ -348,6 +348,9 @@ test('offline Chromium plays 30 fps, passes through complete bridges and release
   }
   await take({}, film(['ThinkingIn', 18], ['Thinking', 75]))
   await take({ tool: true }, film(['ThinkingOut', 14], ['WorkIn', 8], ['Working', 6]))
+  // A one-tick wait is gone before the foot plant; both laps still count.
+  await take({ tool: true, waiting: true }, ['Working:7'])
+  await take({ tool: true }, film(['Working', 32], ['Working', 32], ['Groove', 32], ['Working', 6]).slice(7))
   await take({ tool: true, waiting: true }, [
     ...film(['Working', 16]).slice(6),
     ...film(['WorkLand', 8], ['WaitingIn', 15], ['Waiting', 75]),

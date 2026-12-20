@@ -11,6 +11,13 @@ from PIL import Image
 
 
 class TransitionTest(unittest.TestCase):
+    def test_work_cycle_uses_two_steps_then_a_variation(self):
+        from daimao.dsh_sheet import timeline
+
+        film = timeline("0.5")
+        self.assertEqual(film["workCycle"], [265, 265, 546])
+        self.assertEqual(film["workDelayMs"], 180)
+
     def test_every_tile_can_reach_each_task_without_stalling_or_leaving_the_sheet(self):
         from daimao.dsh_sheet import timeline
 

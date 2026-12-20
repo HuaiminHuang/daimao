@@ -266,6 +266,30 @@ class MotionTest(unittest.TestCase):
             if tick == 119:
                 self.assertEqual(clip, "Thinking")
 
+    def test_codex_new_turn_restarts_work_delay_even_under_another_permission_hint(self):
+        from test_sessions import A, B, packet
+
+        from daimao.state import CodexSessions
+
+        for hint in (False, True):
+            with self.subTest(hint=hint):
+                self.player.reset(0)
+                tracker = CodexSessions()
+                if hint:
+                    tracker.feed(packet(B), 0)
+                    tracker.feed(packet(B, "permission"), 0)
+                clips = []
+                for tick in range(12):
+                    now = tick / 30
+                    if tick == 4:
+                        tracker.feed(packet(A, "stopping", turn="0"), now)
+                    if tick in (0, 4):
+                        tracker.feed(packet(A, turn=str(tick)), now)
+                        tracker.feed(packet(A, "tool_start", turn=str(tick), id="t"), now)
+                    clips.append(self.player.advance(tracker.view(now), now).clip)
+                # The second turn crosses 180 ms at tick 10, then the breath settles.
+                self.assertEqual(clips, ["Idle"] * 11 + ["WorkIn"])
+
     def test_codex_continuous_tools_across_sessions_share_one_work_delay(self):
         from test_sessions import A, B, packet
 

@@ -7,7 +7,7 @@ from io import BytesIO
 from pathlib import Path
 
 from .assets import Album, default_root
-from .motion import FPS, Frame, entry, next_pose
+from .motion import FPS, WORK_CYCLE, WORK_DELAY_MS, Frame, entry, next_pose
 
 # One fixed camera gate, including airborne feet and both raised paws.
 GATE = (80, 15, 688, 756)
@@ -51,6 +51,7 @@ def timeline(version="0.4"):
         steps[goal.lower()] = row
     return {
         "fps": FPS, "cell": CELL, "columns": COLUMNS, "offsets": offsets, "next": steps,
+        "workCycle": [offsets[clip] for clip in WORK_CYCLE], "workDelayMs": WORK_DELAY_MS,
         "still": {name.lower(): offsets[name] + i for name, i in STILLS.items()},
     }
 
