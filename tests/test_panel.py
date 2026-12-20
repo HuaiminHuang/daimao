@@ -60,6 +60,157 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(load(pet.director.lengths).scene, "moon")
         self.assertEqual(load(pet.director.lengths).skin, "mint")
 
+    def test_codex_rows_open_only_the_selected_thread_and_clear_on_rebind(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import A, B, packet
+
+        p, pet = self.panel, self.pet
+        p.source.set_active_id("codex")
+        with patch.object(Gtk, "show_uri_on_window", return_value=True) as launch:
+            for data in (packet(A), packet(B), packet(B, "stopping")):
+                pet.tracker.feed(data, time.monotonic())
+            pet.refresh()
+            p._sync()
+            self.assertFalse(launch.called)
+            self.assertEqual(pet.view.state, "thinking")
+            self.assertFalse(p.play.get_sensitive())
+            buttons = p.sessions.get_children()
+            self.assertEqual(len(buttons), 2)
+            for button in buttons:
+                self.assertNotIn(A, button.get_accessible().get_name())
+            next(b for b in buttons if "#2" in b.get_accessible().get_name()).clicked()
+            self.assertEqual(launch.call_args.args[1], "codex://threads/" + B)
+            p.source.set_active_id("dsh")
+            self.assertFalse(p.sessions.get_children())
+            self.assertEqual(launch.call_count, 1)
+
+    def test_three_codex_rows_fit_without_scrolling(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import A, B, C, packet
+
+        p, pet = self.panel, self.pet
+        p.source.set_active_id("codex")
+        for data in (packet(A), packet(B), packet(C), packet(B, "permission"), packet(C, "stopping")):
+            pet.tracker.feed(data, time.monotonic())
+        pet.refresh()
+        p._sync()
+        end = time.monotonic() + 0.4
+        while time.monotonic() < end:
+            Gtk.main_iteration_do(False)
+            time.sleep(0.005)
+        view = p.sessions.get_parent()
+        self.assertGreaterEqual(view.get_allocated_height(), p.sessions.get_allocated_height())
+
+    def test_preview_is_local_to_the_panel_and_can_be_hidden(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import A, B, packet
+        from test_thread_index import create_index
+
+        from daimao.state import CodexSessions
+
+        p, pet = self.panel, self.pet
+        create_index(self.tmp)
+        with patch.dict(os.environ, CODEX_HOME=str(self.tmp)):
+            p.source.set_active_id("codex")
+            assert isinstance(pet.tracker, CodexSessions)
+            self.assertFalse(p.preview.get_active())
+            p.preview.set_active(True)
+            pet.tracker.feed(packet(A), time.monotonic())
+            pet.tracker.feed(packet(B), time.monotonic())
+            pet.tracker.feed(packet(A, "stopping"), time.monotonic())
+            pet.refresh()
+
+            def text():
+                return [button.get_accessible().get_name() for button in p.sessions.get_children()]
+
+            end = time.monotonic() + 2
+            while time.monotonic() < end and "检查报表" not in str(text()):
+                Gtk.main_iteration_do(False)
+                time.sleep(.005)
+            self.assertEqual(len(text()), 2)
+            first = next(line for line in text() if "#1" in line)
+            self.assertIn("检查报表", first)
+            self.assertIn("核对今天的合计", first)
+            self.assertNotIn("检查报表", pet.label + repr(pet.tracker.rows))
+            self.assertNotIn("核对今天的合计", str(pet.view))
+            p.preview.set_active(False)
+            self.assertNotIn("检查报表", str(text()))
+            self.assertNotIn("核对今天的合计", str(text()))
+            self.assertEqual(len(text()), 2)
+
+    def test_hidden_panel_drops_text_and_ignores_late_lookups(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import A, packet
+        from test_thread_index import create_index
+
+        p = self.panel
+        create_index(self.tmp)
+        with patch.dict(os.environ, CODEX_HOME=str(self.tmp)):
+            p.source.set_active_id("codex")
+            self.pet.tracker.feed(packet(A), time.monotonic())
+            p.preview.set_active(True)
+            end = time.monotonic() + 2
+            while time.monotonic() < end:
+                Gtk.main_iteration_do(False)
+                time.sleep(0.005)
+                if "检查报表" in p.sessions.get_children()[0].get_accessible().get_name():
+                    break
+            else:
+                self.fail("no title in visible panel")
+            p.hide()
+            p._sync()
+            self.assertNotIn("检查报表", p.sessions.get_children()[0].get_accessible().get_name())
+            p.show()
+            p._sync()
+            p.source.set_active_id("standalone")
+            p.source.set_active_id("codex")
+            self.assertFalse(p.sessions.get_children())
+
+    def test_recent_sessions_scroll_without_pushing_settings_off_screen(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import packet
+
+        p = self.panel
+        p.source.set_active_id("codex")
+        for n in range(20):
+            self.pet.tracker.feed(packet(str(n)), time.monotonic())
+            self.pet.tracker.feed(packet(str(n), "stopping"), time.monotonic())
+        self.pet.refresh()
+        p._sync()
+        end = time.monotonic() + 0.4
+        while time.monotonic() < end:
+            Gtk.main_iteration_do(False)
+            time.sleep(0.005)
+        self.assertLess(p.thread_scroll.get_allocated_height(), p.get_allocated_height() // 2)
+        self.assertGreater(p.thread_scroll.get_vadjustment().get_upper(),
+                           p.thread_scroll.get_vadjustment().get_page_size())
+
+    def test_keyboard_focus_stays_with_same_thread_during_parallel_updates(self):
+        from gi.repository import Gtk  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
+        from test_sessions import A, B, packet
+
+        p, pet = self.panel, self.pet
+        p.source.set_active_id("codex")
+        for session in (A, B):
+            pet.tracker.feed(packet(session), time.monotonic())
+        pet.refresh()
+        p._sync()
+        selected = next(w for w in p.sessions.get_children() if "#2" in w.get_accessible().get_name())
+        selected.grab_focus()
+        self.assertIs(p.get_focus(), selected)
+        for data in (packet(A, "tool_start", id="cmd"), packet(B, "stopping"), packet(A, "stopping")):
+            pet.tracker.feed(data, time.monotonic())
+            pet.refresh()
+            p._sync()
+            self.assertIs(p.get_focus(), selected)
+        self.assertIn("已收尾", selected.get_accessible().get_name())
+        with patch.object(Gtk, "show_uri_on_window", return_value=False) as launch:
+            selected.clicked()
+            pet.refresh()
+            self.assertEqual(launch.call_args.args[1], "codex://threads/" + B)
+            self.assertIn("无法打开", pet.label)
+            self.assertNotIn(B, pet.label)
+
     def test_retarget_interval_and_clear_empty_selection(self):
         p = self.panel
         p.search.set_text("Wave")

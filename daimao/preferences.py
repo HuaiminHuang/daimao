@@ -18,6 +18,7 @@ class Preferences:
     mode: str = "random"
     show: str | None = None
     interval: int = 30
+    codex_preview: bool = False
 
 
 def _path():
@@ -43,7 +44,7 @@ def load(lengths):
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > 4096:
                 return Preferences()
             prefs = Preferences(**json.loads(stream.read(4097)))
-        if prefs.skin not in SKINS or prefs.scene not in SCENES:
+        if prefs.skin not in SKINS or prefs.scene not in SCENES or type(prefs.codex_preview) is not bool:
             return Preferences()
         validate_routine(SHOWS, prefs.mode, prefs.show, prefs.interval)
         if prefs.show and prefs.show not in available_shows(lengths):
@@ -62,7 +63,11 @@ def save(prefs):
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as output:
         tmp = Path(output.name)
         try:
-            json.dump(asdict(prefs), output)
+            data = asdict(prefs)
+            if not prefs.codex_preview:
+                # Earlier releases reject unknown keys.
+                del data["codex_preview"]
+            json.dump(data, output)
             output.flush()
             os.fsync(output.fileno())
             os.replace(tmp, path)

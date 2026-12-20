@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from daimao.listener import Listener  # noqa: E402
 from daimao.motion import FPS, Director  # noqa: E402
 from daimao.release import CURRENT_MANIFEST, parse_album  # noqa: E402
-from daimao.state import Tracker  # noqa: E402
+from daimao.state import CodexSessions, Tracker  # noqa: E402
 
 
 def deliver(listener, packet):
@@ -44,7 +44,7 @@ def scenario(source):
 
 
 def run(source, listener):
-    tracker = Tracker(source)
+    tracker = CodexSessions() if source == "codex" else Tracker(source)
     _, lengths = parse_album(CURRENT_MANIFEST.read_text(encoding="utf-8"))
     director = Director(lengths, 0)
     tick = 0
@@ -65,7 +65,8 @@ def run(source, listener):
                 clips.append(clip)
             tick += 1
         print(json.dumps(dict(source=source, step=step, session=session, event=event,
-                              connected=view.connected, serial=view.serial, state=view.state, clips=clips)))
+                              connected=view.connected, serial=view.serial, state=view.state,
+                              label=view.label, clips=clips), ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -207,7 +207,9 @@ class Director:
     def _goal(self, view, now):
         new_turn = self._serial != view.serial
         self._serial = view.serial
-        if new_turn or view.state != "working":
+        activity = view.activity or view.state
+        # The aggregate can change its leading thread during uninterrupted work.
+        if activity != "working" or (new_turn and view.activity is None):
             self._work_since = None
         if new_turn or view.state != "idle":
             self._pending_result = None
@@ -217,14 +219,14 @@ class Director:
             self._next_idle = None
         if self.dragging:
             return "Drag"
-        if view.state == "working":
+        if activity == "working":
             if self._work_since is None:
                 self._work_since = now
             # The status text already changed; spare a short command a wind-up.
             if now - self._work_since >= 0.18 or self._clip in ("WorkIn", "Working", "Groove"):
                 return "Working"
             return "Thinking" if self._clip in ("Thinking", "ThinkingIn") else "Idle"
-        if view.state == "thinking":
+        if activity == "thinking":
             return "Thinking"
         if view.state == "waiting":
             return "Waiting"

@@ -1,10 +1,17 @@
 """GTK controls for a running Companion. No event payloads or task commands."""
 
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from time import localtime, monotonic, strftime, time
+
 from gi.repository import Gdk, GLib, Gtk, Pango  # pyright: ignore[reportMissingImports, reportAttributeAccessIssue]
 
 from .appearance import SCENES, SKINS
 from .assets import SIZES
 from .motion import FPS, SHOWS
+from .state import CodexSessions, SessionRow
+from .thread_index import previews
 
 MODES = {"random": "随机小动作", "idle": "纯待机", "loop": "连续循环", "interval": "间隔播放"}
 GROUPS = {
@@ -56,6 +63,40 @@ def line(*children, expand=None):
     return box
 
 
+class ThreadButton(Gtk.Button):
+    """Keep the click target and keyboard focus while a session changes state."""
+
+    def __init__(self, row: SessionRow):
+        super().__init__()
+        number = label(f"#{row.number}", True)
+        number.set_width_chars(3)
+        self.heading = label()
+        self.heading.set_ellipsize(Pango.EllipsizeMode.END)
+        self.status = label()
+        self.stamp = label(dim=True)
+        self.snippet = label(dim=True)
+        self.snippet.set_ellipsize(Pango.EllipsizeMode.END)
+        action = label("打开 ↗" if row.can_open else "—")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        box.add(line(number, self.heading, self.status, self.stamp, action, expand=self.heading))
+        box.add(self.snippet)
+        self.add(box)
+        self.set_tooltip_text("在 Codex 打开 ↗" if row.can_open else "无会话链接")
+        self.set_sensitive(row.can_open)
+        self.show_all()
+
+    def update_row(self, row: SessionRow, stamp, title, intro):
+        self.heading.set_text(title or row.label)
+        self.status.set_text(row.label)
+        self.status.set_visible(bool(title))
+        self.stamp.set_text(stamp)
+        self.snippet.set_text("开头 · " + intro if intro else "")
+        self.snippet.set_visible(bool(intro))
+        self.get_accessible().set_name(
+            f"会话 #{row.number} {title} {row.label} {stamp} {intro} {self.get_tooltip_text()}"
+        )
+
+
 class Panel(Gtk.Window):
     def __init__(self, pet, sources):
         super().__init__(title="呆猫 · 任务面板")
@@ -68,7 +109,8 @@ class Panel(Gtk.Window):
         self.set_position(Gtk.WindowPosition.CENTER)
         monitor = pet.window.get_display().get_monitor_at_window(pet.window.get_window())
         area = monitor.get_workarea()
-        self.set_default_size(min(480, area.width - 40), min(610, area.height - 88))
+        height = 748 if pet.source == "codex" else 610
+        self.set_default_size(min(480, area.width - 40), min(height, area.height - 88))
         header = Gtk.HeaderBar(title=self.get_title(), show_close_button=True)
         self.set_titlebar(header)
         outer = Gtk.ScrolledWindow()
@@ -79,6 +121,29 @@ class Panel(Gtk.Window):
         self.now = label()
         self.now.set_ellipsize(Pango.EllipsizeMode.END)
         body.add(line(label("正在播放", True), self.now, expand=self.now))
+        self.threads = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.thread_title = label()
+        self.preview = Gtk.CheckButton(label="标题和预览")
+        self.preview.set_tooltip_text("仅读取本机 Codex 索引中的名称和开头。共享屏幕时可关闭。")
+        self.preview.set_active(prefs.codex_preview)
+        self.preview.connect("toggled", lambda w: self._apply(codex_preview=w.get_active()))
+        self.threads.add(line(self.thread_title, self.preview, expand=self.thread_title))
+        self._reader = ThreadPoolExecutor(max_workers=1)
+        self._pending = None
+        self._ids = {}
+        self._details = {}
+        self._next_read = 0
+        self.connect("destroy", lambda *_: self._reader.shutdown(wait=False, cancel_futures=True))
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_propagate_natural_height(True)
+        self.thread_scroll = scroll
+        self.sessions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        scroll.add(self.sessions)
+        self.threads.add(scroll)
+        body.add(self.threads)
+        self._buttons = {}
+        self._shown = None
         self.source = combo("任务来源", sources, pet.source)
         self.size = combo("显示大小", {n: f"{n} px" for n in SIZES}, pet.size)
         self.skin = combo("衣服配色", SKINS, prefs.skin)
@@ -238,9 +303,61 @@ class Panel(Gtk.Window):
         if not self.syncing:
             self.pet.resize(int(widget.get_active_id()))
 
+    def _sync_previews(self, tracker):
+        visible = self.get_mapped() and not (self.get_window().get_state() & Gdk.WindowState.ICONIFIED)
+        ids = {}
+        if visible and self.preview.get_active() and isinstance(tracker, CodexSessions):
+            ids = tracker.thread_ids()
+        if ids != self._ids:
+            if self._pending:
+                self._pending.cancel()
+                self._pending = None
+            self._details = {n: text for n, text in self._details.items() if ids.get(n) == self._ids.get(n)}
+            self._ids = ids
+            self._next_read = 0
+        if self._pending and self._pending.done():
+            self._details = self._pending.result()
+            self._pending = None
+        if ids and not self._pending and monotonic() >= self._next_read:
+            home = Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
+            self._pending = self._reader.submit(previews, home, ids)
+            self._next_read = monotonic() + 5
+
+    def _sync_threads(self):
+        tracker = self.pet.tracker
+        rows = tracker.rows if isinstance(tracker, CodexSessions) else ()
+        self._sync_previews(tracker)
+        if self._shown == (tracker, rows, self._details):
+            return
+        self._shown = (tracker, rows, self._details)
+        for key in self._buttons.keys() - {(tracker, row.number) for row in rows}:
+            self._buttons.pop(key).destroy()
+        self.threads.set_visible(isinstance(tracker, CodexSessions))
+        self.thread_scroll.set_visible(bool(rows))
+        if not rows:
+            self.thread_title.set_text("Codex 会话   ·   等待新任务")
+            return
+        count = sum(row.active for row in rows)
+        self.thread_title.set_text(f"Codex 会话    ·    进行中 {count}    ·    最近记录 {len(rows) - count}")
+        offset = time() - monotonic()
+        for position, row in enumerate(rows):
+            key = tracker, row.number
+            if key not in self._buttons:
+                button = self._buttons[key] = ThreadButton(row)
+                button.connect("clicked", lambda _, n=row.number: self.pet.open_thread(tracker, n))
+                self.sessions.add(button)
+            button = self._buttons[key]
+            self.sessions.reorder_child(button, position)
+            stamp = strftime("%H:%M:%S", localtime(offset + row.changed))
+            button.update_row(row, stamp, *self._details.get(row.number, ("", "")))
+        visible = min(3, len(rows))
+        height = sum(b.get_preferred_height()[1] for b in self.sessions.get_children()[:visible])
+        self.thread_scroll.set_min_content_height(height + (visible - 1) * self.sessions.get_spacing())
+
     def _sync(self):
         pet = self.pet
         prefs = pet.preferences
+        self._sync_threads()
         self.syncing = True
         self.source.set_active_id(pet.source)
         self.size.set_active_id(str(pet.size))

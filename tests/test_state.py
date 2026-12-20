@@ -301,6 +301,20 @@ class TrackerTests(unittest.TestCase):
         t.feed(codex("thinking", id="retry"), 4)
         self.assertEqual(t.view(4).state, "interrupted")
 
+    def test_disposal_after_stop_preserves_the_original_deadline_and_closes_the_turn(self):
+        for end in (codex("session_end"), dict(source="codex", session="private", event="session_end")):
+            for when in (2, 20):
+                with self.subTest(end=end, when=when):
+                    t = Tracker("codex")
+                    t.feed(codex("start"), 0)
+                    t.feed(codex("stopping"), 1)
+                    t.feed(end, when)
+                    t.feed(codex("thinking"), when + 0.1)
+                    self.assertEqual(t.view(when + 0.1).state, "stopping" if when == 2 else "idle")
+                    self.assertEqual(t.view(max(3.5, when + 0.2)).state, "idle")
+                    t.feed(codex("start", session="next"), when + 2)
+                    self.assertEqual(t.view(when + 2).state, "thinking")
+
     def test_interruption_and_session_disposal_release_lock(self):
         t = Tracker("codex")
         t.feed(codex("start"), 0)

@@ -201,6 +201,33 @@ class DesktopTest(unittest.TestCase):
             self.assertNotIn("SECRET", self.pet.label)
         self.assertNotIn("完成", self.pet.label)
 
+    def test_click_stop_badge_opens_its_session_while_another_keeps_working(self):
+        from test_sessions import A, B, packet
+
+        pet = self.pet
+        self.wait(lambda: pet.window.get_position() == (120, 210))
+        pet.bind("codex")
+        for data in (packet(A), packet(B), packet(A, "tool_start", id="call"), packet(B, "stopping")):
+            self.send(**data)
+        self.wait(lambda: "#2" in pet.label)
+        self.wait(lambda: self.frame.clip == "Working")
+        self.assertEqual(pet.view.state, "working")
+        x, y = pet.window.get_position()
+        scale = pet.window.get_scale_factor()
+        pet.window.get_display().sync()
+        with patch.object(self.Gtk, "show_uri_on_window", return_value=True) as launch:
+            point = ["xdotool", "mousemove", str((x + pet.width // 2) * scale), str((y + 19) * scale)]
+            subprocess.run([*point, "mousedown", "1"], check=True)
+            try:
+                self.wait(lambda: pet._link_press == 2, timeout=1)
+            finally:
+                subprocess.run(["xdotool", "mouseup", "1"], check=True)
+            self.wait(lambda: launch.called)
+            self.assertEqual(launch.call_args.args[1], "codex://threads/" + B)
+            self.assertEqual(launch.call_count, 1)
+            self.assertIsNone(pet._press)
+            self.assertEqual(pet.view.state, "working")
+
     def test_real_dsh_sender_to_desktop(self):
         self.pet.bind("dsh")
         subprocess.run(

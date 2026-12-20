@@ -16,7 +16,7 @@ from .appearance import mat, tinted_png
 from .assets import SIZES, Album, data_home
 from .listener import Listener
 from .motion import SHOWS, Director
-from .state import Tracker
+from .state import CodexSessions, Tracker
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
@@ -146,7 +146,8 @@ class Images:
 class Companion:
     def __init__(self, album: Album, source="standalone", size=240, app=None):
         self.images = Images(album)
-        self.tracker = Tracker()
+        self.tracker: Tracker | CodexSessions = Tracker()
+        self._link = self._link_press = None
         self.director = Director(album.lengths, monotonic())
         self.preferences = prefs = preferences.load(album.lengths)
         self.director.set_routine(prefs.mode, prefs.show, prefs.interval)
@@ -259,7 +260,9 @@ class Companion:
             # No callback queued by the previous binding can be replayed.
             self.listener.discard()
         self.source = source
-        self.tracker.bind(source)
+        self.tracker = CodexSessions() if source == "codex" else Tracker(source)
+        self._link = self._link_press = None
+        self.view = self.tracker.view(monotonic())
         self.director.rebind(monotonic())
         self._notice_until = 0.0
         self._hover = None
@@ -276,6 +279,19 @@ class Companion:
             self.panel.connect("destroy", lambda *_: setattr(self, "panel", None))
         self.panel.present()
         return self.panel
+
+    def open_thread(self, sessions, number):
+        if sessions is not self.tracker or not isinstance(sessions, CodexSessions):
+            return
+        uri = sessions.uri(number)
+        if uri:
+            try:
+                if Gtk.show_uri_on_window(self.window, uri, Gtk.get_current_event_time()):
+                    return
+            except GLib.Error:
+                pass
+        self._notice = "无法打开会话，请检查 Codex"
+        self._notice_until = monotonic() + 3
 
     def configure(self, **changes):
         prefs = replace(self.preferences, **changes)
@@ -319,7 +335,12 @@ class Companion:
                 self.play("Caught")
             self._hover = 0.0
         label = f"{SOURCES[self.source]} · {self.view.label}" if self.view.label else ""
+        self._link = self.tracker.link if isinstance(self.tracker, CodexSessions) else None
+        if self._link and self.view.state != "stopping":
+            label = self.view.label
         self.label = self._notice if now < self._notice_until else label
+        if now < self._notice_until:
+            self._link = None
         self.frame = self.director.advance(self.view, now)
         scale = self.window.get_scale_factor()
         key = self.frame, self.size, scale, self.label, self.preferences
@@ -338,6 +359,8 @@ class Companion:
         if window:
             shape = region.copy()
             shape.translate((self.width - self.size) // 2, LABEL)
+            if self._link and self._caption:
+                shape.union(self._caption[1])
             window.input_shape_combine_region(shape, 0, 0)
             if not self.window.get_screen().is_composited():
                 # Xvfb and legacy X servers need a binary visual cutout too.
@@ -373,6 +396,8 @@ class Companion:
         self._hover = 0.0
         if event.button == 3:
             self._menu(event)
+        elif event.button == 1 and event.y < LABEL:
+            self._link_press = self._link
         elif event.button == 1:
             self._press = (event.x_root, event.y_root, *self.window.get_position())
         return True
@@ -384,11 +409,17 @@ class Companion:
             if self.director.dragging or dx * dx + dy * dy >= 25:
                 self.director.drag(True)
                 self._move(x + dx, y + dy)
-        elif self._hover is None and event.y < LABEL + self.size * 0.66:
+        elif self._hover is None and LABEL <= event.y < LABEL + self.size * 0.66:
             self._hover = monotonic() + 0.35
         return True
 
     def _release(self, widget, event):
+        if event.button == 1 and self._link_press:
+            number, self._link_press = self._link_press, None
+            if (number == self._link and self._caption
+                    and self._caption[1].contains_point(int(event.x), int(event.y))):
+                self.open_thread(self.tracker, number)
+            return True
         if event.button == 1 and self._press:
             self._press = None
             if self.director.dragging:

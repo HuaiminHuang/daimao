@@ -40,6 +40,10 @@ def _observe():
     data = json.loads(raw.decode("utf-8"))
     if data.get("agent_id") is not None:
         return
+    # Desktop thread/sample also submits a prompt, in an ephemeral session.
+    # Only explicit null identifies this class; older hosts may omit the key.
+    if data.get("transcript_path", "") is None and os.environ.get("DAIMAO_CODEX_EPHEMERAL") != "1":
+        return
     event = EVENTS[data["hook_event_name"]]
     packet = dict(source="codex", event=event, session=_identifier(data["session_id"]))
     if event != "session_end":

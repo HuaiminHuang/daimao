@@ -14,14 +14,14 @@ python3 -B -m unittest discover -s tests -p test_adapter_demo.py
 
 每次在 `/tmp` 下新建私有临时目录，在演示进程内设置绝对 `XDG_RUNTIME_DIR`，只连接自己创建的 `daimao/events.sock`，退出时清理。忽略外部 `TMPDIR` 和已有桌宠的运行目录。演示只读公开动作清单，使用模拟时钟，不启动 GTK、Codex、DSH 或模型，不需账号、素材和安装步骤。它从 **v1 合成报文** 开始，经过真实 `Listener → Tracker → Director`；宿主回调到报文的映射由下文的适配器测试覆盖。
 
-每行输出一个 JSON 对象。`session` 是这次发包方；`serial` 是桌宠接纳的轮次计数。`state` 是该阶段末尾的状态，`clips` 依次列出这段时间实际调度的动作。读输出时注意：
+每行输出一个 JSON 对象。`session` 是这次发包方；`serial` 是当前驱动动作的轮次编号。`state` 和 `label` 是该阶段末尾的状态和提示，`clips` 依次列出这段时间实际调度的动作。读输出时注意：
 
 | 步骤 | 应观察到什么 |
 | --- | --- |
 | `bound → first` | 绑定后 `connected=false`。A 的孤立 `tool_end` 让它变为 `true`，仍为 `idle`、`serial=0`。v1 没有握手包或 ACK，这只说明接收端见过合法的当前来源报文，无法证明宿主仍在线。 |
-| `owner → contender` | A 的 `start` 开轮。B 的 `start` 无法抢占，`serial` 保持 1，B 也没有排队。 |
+| `owner → contender` | A 的 `start` 开轮。B 的 `start` 到达后，Codex 显示两个会话，DSH 仍只接纳 A。 |
 | `short → returned → long → settle` | A 的两次工具调用都立即显示 `working`。100 毫秒的短调用不迈步，持续 2 秒的调用经过约 180 毫秒门槛和转场后进入 `Working`。工具返回，状态恢复 `thinking`，身体还可能在收势。 |
-| `end → takeover` | DSH 的 `completed` 释放锁，本轮为 `done`，播放 `Done`。Codex 的 `stopping` 只表示收尾，可继续，无庆祝。两者都允许 B 用新发的 `thinking` 接管，`serial=2`。 |
+| `end → takeover` | DSH 的 `completed` 释放锁，播放 `Done`，随后 B 的 `thinking` 开轮。Codex 的 A 收尾时，B 已在处理，继续托腮，无需等待 B 的下一个事件。 |
 
 ## 把宿主差异留在适配器
 
@@ -30,7 +30,7 @@ python3 -B -m unittest discover -s tests -p test_adapter_demo.py
 3. **按证据映射。** Codex `PermissionRequest` 是弱提示，`Stop` 不能推断成功。DSH `ask_user_question` 只按工具名分类，返回按调用 ID 配对；审批独立配对，优先于问答。只有明确的整轮结果才发成功或失败；DSH `turn/end` 的 `aborted` 映射中断，未知原因映射 `unknown`。工具返回、审批结束和静默超时都不能证明成功。
 4. **单向尽力投递。** 遵守[协议 v1](protocol.md)的字段、权限、序号和长度约束。每连接一条 UTF-8 JSON 加 LF，含 LF 最多 4096 字节，写完关闭，接收端等 EOF。限制时间和队列，不可用时静默放弃，不阻塞宿主决策。相同 UID 的其他程序也能发包；不得据此批准、执行、回复或自动信任任何插件。审批始终留在宿主里。
 
-**独立桌宠**：`standalone` 关闭监听。`codex`、`dsh` 二选一，绑定后一次只跟随一个 `(session, turn)`，同一用户的多个实例共用入口。切换来源会丢弃待收连接、重置跟踪和待播动作。等待优先级、重放、超时交给 [Tracker](../daimao/state.py)，动作门槛与收势交给 [Director](../daimao/motion.py)，适配器无需发送动作名。详见[动作响应](reactions.md)。
+**独立桌宠**：`standalone` 关闭监听。`codex`、`dsh` 二选一，同一用户的多个实例共用入口。DSH 一次只跟随一个 `(session, turn)`，Codex 由 `CodexSessions` 为每个会话单独维护一个 [Tracker](../daimao/state.py)，再按优先级汇总。切换来源会丢弃待收连接、重置跟踪和待播动作。动作门槛与收势交给 [Director](../daimao/motion.py)，适配器无需发送动作名。详见[动作响应](reactions.md)。
 
 **DSH 窗口内 UI**：[dsh-ui](../adapters/dsh-ui/) 与 Observer 分开安装。`package.json` 声明 Web 客户端，服务端 `index.js` 的 `apply` 为空。`client.js` 通过 `conversation.composer.dock` 观察主视图，在 `shell.overlay` 绘图。只取运行标志、活动调用数量、待交互标志和末轮编号、开闭及结束类别；不得读取正文或外传宿主数据。只为观察到的开放轮次展示对应结果，切换视图不重播历史。它不发 v1 消息，也不受桌宠绑定影响。安装时由 `daimao/dsh.py` 填入本地图集和转场表。见 [UI 边界](dsh-ui.md)。Codex 自带的 [Mini](codex-desktop.md) 和 [终端伙伴](pet.md) 也由宿主控制。
 

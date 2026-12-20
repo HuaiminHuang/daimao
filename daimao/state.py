@@ -1,6 +1,7 @@
 """In-memory projection of local assistant events. All times are monotonic seconds."""
 
 from dataclasses import dataclass, field
+from uuid import UUID
 
 _PAIRS = {
     f"{family}_{phase}": family
@@ -93,6 +94,8 @@ class View:
     label: str
     serial: int
     connected: bool
+    # Another Codex thread may still be working under a permission hint.
+    activity: str | None = None
 
 
 class Tracker:
@@ -171,9 +174,9 @@ class Tracker:
                 _remember(self._seen, seq, True)
 
         if kind == "session_end" and "turn" not in event:
-            if self._key and self._key[0] == session:
-                self._finish("unknown", now)
-            return
+            if not self._key or self._key[0] != session:
+                return
+            key = self._key
 
         if key in self._closed:
             return
@@ -196,6 +199,10 @@ class Tracker:
         elif kind == "start":
             return
 
+        if kind == "session_end" and self._pause == "stopping":
+            # Disposal closes the turn without replacing or renewing the Stop hint.
+            self._finish("stopping", self._last)
+            return
         if kind in _TERMINAL:
             self._finish(_TERMINAL[kind], now)
             return
@@ -255,3 +262,144 @@ class Tracker:
         else:
             state = "thinking"
         return View(state, _LABELS[state], self._serial, self._connected)
+
+
+_PRIORITY = {"thinking": 1, "working": 2, "permission": 3}
+
+
+@dataclass(frozen=True, slots=True)
+class SessionRow:
+    number: int
+    label: str
+    active: bool
+    changed: float
+    can_open: bool
+
+
+def _thread_uri(session):
+    # Events are local but untrusted. Never accept a URI or path from a hook.
+    try:
+        if str(UUID(session)) == session:
+            return "codex://threads/" + session
+    except ValueError:
+        pass
+    return None
+
+
+@dataclass
+class _Session:
+    uri: str | None = field(repr=False)
+    tracker: Tracker = field(default_factory=lambda: Tracker("codex"))
+    number: int = 0
+    serial: int = 0
+    state: str = "idle"
+    last: str = ""
+    changed: float = 0
+
+    def update(self, view, now):
+        if self.state == view.state:
+            return
+        previous, self.state = self.state, view.state
+        if view.state != "idle":
+            self.last = "已收尾" if view.state == "stopping" else view.label
+            self.changed = now
+        elif previous in _PRIORITY:
+            # The display may have slept through the whole timeout hint.
+            self.last = _LABELS["unknown"]
+            self.changed = now
+
+
+class CodexSessions:
+    """Keep each thread's tool IDs, retries, pauses and timeouts independent."""
+
+    def __init__(self):
+        self._sessions: dict[str, _Session] = {}
+        self._number = self._serial = 0
+        self._connected = False
+        self.rows: tuple[SessionRow, ...] = ()
+        self.link: int | None = None
+
+    def uri(self, number):
+        for slot in self._sessions.values():
+            if slot.number and slot.number == number:
+                return slot.uri
+        return None
+
+    def thread_ids(self) -> dict[int, str]:
+        return {slot.number: key for key, slot in self._sessions.items() if slot.number and slot.uri}
+
+    def feed(self, event: dict, now: float):
+        if not _valid(event, "codex"):
+            return
+        self._connected = True
+        session = event["session"]
+        slot = self._sessions.get(session)
+        if slot is None:
+            opening = event["event"] in ("start", "thinking")
+            if not opening and (event["event"] not in _TERMINAL or "turn" not in event):
+                return
+            if len(self._sessions) >= 64:
+                if not opening:
+                    return
+                # Keep active work even when many other threads have finished.
+                for key, old in self._sessions.items():
+                    if old.tracker.view(now).state not in _PRIORITY:
+                        del self._sessions[key]
+                        break
+                else:
+                    return
+            slot = self._sessions[session] = _Session(_thread_uri(session))
+        before = slot.tracker.view(now)
+        slot.tracker.feed(event, now)
+        after = slot.tracker.view(now)
+        if after.serial != before.serial:
+            if not slot.number:
+                self._number += 1
+                slot.number = self._number
+            self._serial += 1
+            slot.serial = self._serial
+            slot.changed = now
+        if before != after:
+            # Hooks drained in one GTK tick can share the same timestamp.
+            self._sessions[session] = self._sessions.pop(session)
+        slot.update(after, now)
+
+    def view(self, now: float) -> View:
+        rows = []
+        lead = notice = None
+        activity = None
+        active = 0
+        self.link = None
+        for slot in self._sessions.values():
+            if not slot.number:
+                continue
+            slot.update(slot.tracker.view(now), now)
+            busy = slot.state in _PRIORITY
+            row = SessionRow(slot.number, slot.last, busy, slot.changed, bool(slot.uri))
+            rows.append(row)
+            if busy:
+                active += 1
+                if slot.state == "working" or (slot.state == "thinking" and not activity):
+                    activity = slot.state
+                if lead is None or _PRIORITY[slot.state] > _PRIORITY[lead.state]:
+                    lead = slot
+            elif slot.state != "idle":
+                notice = slot
+        # Keep live buttons in place during tool changes. Most recent finishes
+        # come first, preserving delivery order when timestamps coincide.
+        self.rows = tuple(sorted(
+            reversed(rows), key=lambda r: (not r.active, r.number if r.active else -r.changed)
+        ))
+        chosen = lead or notice
+        if not chosen:
+            return View("idle", "", self._serial, self._connected)
+        label = _LABELS[chosen.state]
+        if active > 1:
+            label = f"{active} 个会话 · {label}"
+        if notice and notice.state == "stopping" and notice.uri:
+            self.link = notice.number
+            label = f"#{notice.number} 收尾 ↗"
+            if lead:
+                short = {"permission": "可能需确认", "working": "执行中", "thinking": "处理中"}
+                label = f"{label} · {active}会话 · {short[lead.state]}"
+        return View(chosen.state, label, chosen.serial, self._connected, activity)

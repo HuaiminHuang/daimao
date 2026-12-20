@@ -145,6 +145,16 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
         self.assertEqual(self.p.load({"Idle": 150}).mode, "random")
 
+    def test_preview_requires_explicit_boolean_and_survives_relaunch(self):
+        self.path.parent.mkdir(mode=0o700, parents=True)
+        for raw in ('{"skin":"mint"}', '{"codex_preview":"false"}', '{"codex_preview":1}'):
+            self.path.write_text(raw)
+            self.assertFalse(self.p.load(LENGTHS).codex_preview)
+        self.p.save(self.p.Preferences(codex_preview=True))
+        self.assertTrue(self.p.load(LENGTHS).codex_preview)
+        self.p.save(self.p.Preferences(codex_preview=False))
+        self.assertNotIn("codex_preview", json.loads(self.path.read_bytes()))
+
     def test_corruption_and_symlink(self):
         self.path.parent.mkdir(mode=0o700, parents=True)
         for data in (b"{", b"\xff", b"[]", b'{"skin":[]}', b'{"interval":true}',

@@ -243,6 +243,52 @@ class MotionTest(unittest.TestCase):
             self.assertFalse(set(clips) & {"Done", "Clear", "Photo", "Error", "Waiting"})
         self.assertEqual(self.play("idle", 10), ["Idle"])
 
+    def test_codex_permission_does_not_hide_another_sessions_motion(self):
+        from test_sessions import A, B, packet
+
+        from daimao.state import CodexSessions
+
+        tracker = CodexSessions()
+        for data in (packet(A), packet(B), packet(A, "tool_start", id="tool")):
+            tracker.feed(data, 0)
+        for tick in range(120):
+            now = tick / 30
+            if tick == 30:
+                tracker.feed(packet(B, "permission"), now)
+            if tick == 75:
+                tracker.feed(packet(A, "tool_end", id="tool"), now)
+            view = tracker.view(now)
+            clip = self.player.advance(view, now).clip
+            if tick >= 30:
+                self.assertIn("可能", view.label)
+            if 30 <= tick < 75:
+                self.assertIn(clip, ("Working", "Groove"))
+            if tick == 119:
+                self.assertEqual(clip, "Thinking")
+
+    def test_codex_continuous_tools_across_sessions_share_one_work_delay(self):
+        from test_sessions import A, B, packet
+
+        from daimao.state import CodexSessions
+
+        tracker = CodexSessions()
+        for session in (A, B):
+            tracker.feed(packet(session), 0)
+        clips = []
+        for tick in range(35):
+            now = tick / 30
+            if tick % 3 == 0:
+                n = tick // 3
+                current, other = (A, B) if n % 2 == 0 else (B, A)
+                tracker.feed(packet(current, "tool_start", id=str(n)), now)
+                if n:
+                    tracker.feed(packet(other, "tool_end", id=str(n - 1)), now)
+            view = tracker.view(now)
+            self.assertEqual(view.state, "working")
+            clips.append(self.player.advance(view, now).clip)
+        self.assertNotIn("WorkIn", clips[:5])
+        self.assertIn("Working", clips)
+
     def test_one_celebration_per_completion_and_only_latest_request(self):
         self.play("working", 32)
         self.assertEqual(self.play("done", 195).count("Done"), 1)

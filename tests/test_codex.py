@@ -122,6 +122,38 @@ class CodexTest(unittest.TestCase):
                 self.assertEqual(tracker.view(5).state, "thinking")
                 self.assertEqual(tracker.view(5).serial, 1)
 
+    def test_background_sample_cannot_take_over_after_stop(self):
+        from daimao.state import Tracker
+
+        tracker = Tracker("codex")
+        main = dict(session_id="main", turn_id="one", transcript_path="/private")
+        for now, name in enumerate(("UserPromptSubmit", "Stop")):
+            self.invoke(dict(main, hook_event_name=name))
+            tracker.feed(self.receive(), now)
+        self.assertEqual(tracker.view(1).state, "stopping")
+
+        # thread/sample creates a different session without an agent_id.
+        sample = dict(session_id="sample", transcript_path=None)
+        for name in ("UserPromptSubmit", "PreModelRequest", "PostModelRequest", "Stop"):
+            self.invoke(dict(sample, turn_id="two", hook_event_name=name, kind="sampling"))
+        self.invoke(dict(sample, hook_event_name="SessionEnd", reason="other"))
+        with self.assertRaises(TimeoutError):
+            self.receive()
+
+        self.assertEqual(tracker.view(3.5).state, "idle")
+        self.invoke(dict(main, session_id="next", turn_id="three", hook_event_name="UserPromptSubmit"))
+        tracker.feed(self.receive(), 4)
+        self.assertEqual((tracker.view(4).state, tracker.view(4).serial), ("thinking", 2))
+
+    def test_explicit_ephemeral_opt_in_still_excludes_subagents(self):
+        self.env["DAIMAO_CODEX_EPHEMERAL"] = "1"
+        data = dict(session_id="s", turn_id="t", transcript_path=None, hook_event_name="UserPromptSubmit")
+        self.invoke(dict(data, agent_id="child"))
+        self.invoke(data)
+        self.assertEqual(self.receive(), dict(source="codex", event="start", session="s", turn="t"))
+        with self.assertRaises(TimeoutError):
+            self.receive()
+
     def test_failed_sampling_is_correlated_without_forwarding_model_details(self):
         from daimao.state import Tracker
 
