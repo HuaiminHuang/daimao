@@ -2,13 +2,15 @@
 
 一只住在 Linux 桌面上的小猫。独处时洗脸、追光点、趴着偷看；跟随 **Codex** 或 **DeepSeek Harness（DSH）** 时，托腮表示正在处理，踏步表示正在执行。你可以随时切回独立陪伴。
 
-[快速开始](#快速开始) · [43 项点播](docs/reactions.md#全部-43-个点播入口) · [任务面板](docs/preferences.md) · [设计与实现](docs/design.md) · [升级与回退](docs/versions.md)
+[下载素材](docs/downloads.md) · [快速开始](#快速开始) · [43 项点播](docs/reactions.md#全部-43-个点播入口) · [任务面板](docs/preferences.md) · [设计与实现](docs/design.md) · [升级与回退](docs/versions.md)
 
 ![呆猫动作画面：左边把狗尾巴草递向镜头，中间在胸前出拳，右边坐在荷叶上划桨](https://github.com/HuaiminHuang/daimao/releases/download/v0.6.0/daimao-showcase-0.6.jpg)
 
 从左到右：**摇狗尾巴草、左右直拳、划荷叶舟**。三张画面截自动作渲染，拼图时加了底色和阴影。
 
-**这是非官方源码项目，显示呆猫需要自备获授权的本地素材。** 仓库和发行包均不含角色包、Blender 母版或第三方参考片。[角色来源与致谢](docs/research/character.md)
+**[下载 V0.6 成品素材](docs/downloads.md)**：想先看表演，下载离线动作库；想在 Linux 桌面养猫，下载全部 8 个高清包；只用 Codex 或 DSH 窗口内的伙伴，下载图集包即可。程序源码和素材分开下载。
+
+项目自有代码采用 [MIT](LICENSE)，允许商用。**[美术素材禁止商用](ASSETS.md)**，允许按条款署名分享和非商业二创。呆猫是非官方社区作品，造型参考 CAPCOM《怪物猎人：崛起》的「猫系列」（Kit T.）。角色和商标等权利归各自权利人。[来源与致谢](docs/research/character.md) · [版权声明与反馈](ASSETS.md#非官方声明与权利反馈)
 
 ## V0.6 看什么
 
@@ -35,12 +37,12 @@ python3 -IB scripts/adapter-demo dsh
 
 每行 JSON 对应一次状态变化。对照 `short` 和 `long` 两行：短调用时，`label` 已是「正在执行」，`clips` 仍是 `Thinking`；持续执行时，才会出现 `ThinkingOut → WorkIn → Working`。再看 `end`，两种助手提供的结束信号不同。[读懂演示输出](docs/adapters.md)
 
-### 有素材：在桌面上播放
+### 在桌面上播放
 
-需要 X11 或 XWayland、GTK 3、PyGObject、PyCairo、GI 的 Cairo 绑定、Pillow 和中文字体。把路径换成含 `manifest.json` 和 `frames/` 的素材根目录。播放时无需 Blender。
+先按[下载指南](docs/downloads.md)解压高清包。需要 X11 或 XWayland、GTK 3、PyGObject、PyCairo、GI 的 Cairo 绑定、Pillow 和中文字体。把路径换成含 `manifest.json` 和 `frames/` 的素材根目录。播放时无需 Blender。
 
 ```sh
-export DAIMAO_ASSETS="/绝对路径/到/v0.6"
+export DAIMAO_ASSETS="/绝对路径/到/daimao-v0.6"
 bin/daimao check --full
 bin/daimao run --size 240 --settings
 ```

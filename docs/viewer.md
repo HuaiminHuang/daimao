@@ -1,6 +1,6 @@
 # 呆猫 V0.6 离线评审
 
-用整套串播看 65 个动作片段如何衔接，或从目录进入单段，按中文标记检查道具接触和动作节奏。公开仓库提供[动作清单](../daimao/albums/v0.6.json)和[评审页生成器](../blender/motion/viewer.py)，角色素材需在本地准备。
+用整套串播看 65 个动作片段如何衔接，或从目录进入单段，按中文标记检查道具接触和动作节奏。[下载离线动作库](downloads.md)后解压，直接打开 `daimao-v0.6-viewer/index.html`。自行制作时可用[动作清单](../daimao/albums/v0.6.json)和[评审页生成器](../blender/motion/viewer.py)。
 
 生成评审页后，用支持透明 VP9 WebM 的 Chrome 或 Edge 直接打开 `blender/local/v0.6/index.html`，先确认页头是 V0.6。播放无需服务端、网络或 FFmpeg。
 
