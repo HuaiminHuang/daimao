@@ -4,11 +4,11 @@
 
 [快速开始](#快速开始) · [43 项点播](docs/reactions.md#全部-43-个点播入口) · [任务面板](docs/preferences.md) · [设计与实现](docs/design.md) · [升级与回退](docs/versions.md)
 
-![月下练习场：三只小狐狸分别演示胸前交替短打、两次腾空的侧跑和抛接球](docs/art/motion.svg)
+![呆猫动作画面：左边把狗尾巴草递向镜头，中间在胸前出拳，右边坐在荷叶上划桨](https://github.com/HuaiminHuang/daimao/releases/download/v0.6.0/daimao-showcase-0.6.jpg)
 
-**V0.6 动作演示** · [下载 MP4，6.6 秒](https://github.com/HuaiminHuang/daimao/releases/download/v0.6.0/daimao-motion-0.6.mp4) · [打开动态图](docs/art/motion.svg)
+从左到右：**摇狗尾巴草、左右直拳、划荷叶舟**。三张画面截自动作渲染，拼图时加了底色和阴影。
 
-图中的小狐狸是原创示意，按[动作脚本](blender/motion/motion_study.py)采样，用二维图形展示节奏。三段分别从出拳、腾空和球顶开始循环。**这是非官方源码项目，显示呆猫需要自备获授权的本地素材。** 仓库和发行包均不含角色包、Blender 母版或第三方参考片。[角色来源与致谢](docs/research/character.md)
+**这是非官方源码项目，显示呆猫需要自备获授权的本地素材。** 仓库和发行包均不含角色包、Blender 母版或第三方参考片。[角色来源与致谢](docs/research/character.md)
 
 ## V0.6 看什么
 
@@ -87,6 +87,8 @@ Codex Hooks / DSH 观察器
 1. **写姿势**：[编排表](blender/motion/score.py)给每段登记帧数、播放方式和采样函数。抛球与漏接共用起手曲线，之后分别计算飞行、触地和握点。
 2. **烘焙与检查**：在本地母版上以 60 Hz 采样，每半帧检查接缝、足底和球爪。还要从相机看一遍：爪子在三维空间里没有碰到脸，投影到屏幕上仍可能遮眼。[试演与换机位](docs/animation.md#单独试看手腕和步态)
 3. **分开导出**：高清窗口读取原帧，Codex 按宿主槽位选帧，DSH 保留任务转场，离线评审页按编排串播。制作依赖留在 Blender 一侧。[母版流程](blender/README.md) · [仓库分层](docs/design.md#仓库结构与依赖)
+
+想对照出拳、腾空和接球的时机，可以看[二维节拍示意](docs/art/motion.svg)或[下载 MP4（6.6 秒）](https://github.com/HuaiminHuang/daimao/releases/download/v0.6.0/daimao-motion-0.6.mp4)。示意里的小狐狸按[动作脚本](blender/motion/motion_study.py)采样绘制。
 
 准备开发环境后，在仓库根目录运行 `scripts/check-public`，用合成素材验证播放、打包和安装。真实窗口、母版和客户端各有独立的选测条件。
 
